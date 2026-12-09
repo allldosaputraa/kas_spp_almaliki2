@@ -5,10 +5,12 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KasOperasionalController;
 use App\Http\Controllers\KategoriKasController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PembayaranSppController;
 use App\Http\Controllers\SantriController;
 use App\Http\Controllers\TahunAjaranController;
 use App\Http\Controllers\WaliPortalController;
+use App\Http\Controllers\WhatsappController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -42,18 +44,27 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Akses Lihat & Cetak (Bendahara & Pengasuh)
+    // Akses Lihat, Audit & Cetak Laporan (Bendahara & Pengasuh)
     Route::get('/spp', [PembayaranSppController::class, 'index'])->name('spp.index');
     Route::get('/spp/{pembayaranSpp}/kuitansi-pdf', [WaliPortalController::class, 'kuitansiPdfAdmin'])->name('spp.kuitansi.pdf');
     Route::get('/kas', [KasOperasionalController::class, 'index'])->name('kas.index');
     Route::get('/audit', [AuditRekonsiliasiController::class, 'index'])->name('audit.index');
+    Route::get('/whatsapp', [WhatsappController::class, 'index'])->name('whatsapp.index');
+
+    Route::prefix('laporan')->name('laporan.')->group(function () {
+        Route::get('/', [LaporanController::class, 'index'])->name('index');
+        Route::get('/buku-besar/pdf', [LaporanController::class, 'bukuBesarPdf'])->name('buku-besar.pdf');
+        Route::get('/buku-besar/excel', [LaporanController::class, 'bukuBesarExcel'])->name('buku-besar.excel');
+        Route::get('/spp/pdf', [LaporanController::class, 'tunggakanSppPdf'])->name('spp.pdf');
+        Route::get('/spp/excel', [LaporanController::class, 'tunggakanSppExcel'])->name('spp.excel');
+    });
 
     // Akses Pengesahan Rekonsiliasi Tutup Buku (Khusus Pengasuh)
     Route::middleware('role:pengasuh')->group(function () {
         Route::post('/audit/rekonsiliasi', [AuditRekonsiliasiController::class, 'storeRekonsiliasi'])->name('audit.rekonsiliasi.store');
     });
 
-    // Akses Kelola Transaksi, Master & Void (Khusus Bendahara)
+    // Akses Kelola Transaksi, Master, Void & WhatsApp Outbound (Khusus Bendahara)
     Route::middleware('role:bendahara')->group(function () {
         Route::prefix('master')->group(function () {
             Route::resource('tahun-ajaran', TahunAjaranController::class)->except(['create', 'show', 'edit']);
@@ -69,5 +80,10 @@ Route::middleware('auth')->group(function () {
 
         Route::post('/kas', [KasOperasionalController::class, 'store'])->name('kas.store');
         Route::post('/kas/{kasOperasional}/void', [KasOperasionalController::class, 'void'])->name('kas.void');
+
+        Route::post('/whatsapp/kirim-satuan/{pembayaranSpp}', [WhatsappController::class, 'kirimTagihanSatuan'])->name('whatsapp.kirim-satuan');
+        Route::post('/whatsapp/pengingat-massal', [WhatsappController::class, 'jalankanPengingatMassal'])->name('whatsapp.pengingat-massal');
+        Route::post('/whatsapp/ringkasan-pengasuh', [WhatsappController::class, 'kirimRingkasanPengasuh'])->name('whatsapp.ringkasan-pengasuh');
+        Route::post('/whatsapp/simulasi-webhook', [WhatsappController::class, 'simulasiWebhook'])->name('whatsapp.simulasi-webhook');
     });
 });

@@ -61,8 +61,13 @@
                 <i class="bi bi-shield-check me-2"></i> Audit & Rekonsiliasi
             </a>
 
-            <div class="nav-section">Modul Berikutnya</div>
-            <span class="nav-link text-white-50"><i class="bi bi-whatsapp me-2"></i> Log WhatsApp (Fase 5)</span>
+            <div class="nav-section">Komunikasi & Laporan</div>
+            <a href="{{ route('whatsapp.index') }}" class="nav-link {{ request()->routeIs('whatsapp.*') ? 'active' : '' }}">
+                <i class="bi bi-whatsapp me-2"></i> Log WhatsApp Gateway
+            </a>
+            <a href="{{ route('laporan.index') }}" class="nav-link {{ request()->routeIs('laporan.*') ? 'active' : '' }}">
+                <i class="bi bi-file-earmark-bar-graph me-2"></i> Laporan & Ekspor
+            </a>
         </nav>
 
         <div class="pt-3 border-top border-white border-opacity-25">
@@ -113,8 +118,13 @@
                     <i class="bi bi-shield-check me-2"></i> Audit & Rekonsiliasi
                 </a>
 
-                <div class="nav-section">Modul Berikutnya</div>
-                <span class="nav-link text-white-50"><i class="bi bi-whatsapp me-2"></i> Log WhatsApp (Fase 5)</span>
+                <div class="nav-section">Komunikasi & Laporan</div>
+                <a href="{{ route('whatsapp.index') }}" class="nav-link {{ request()->routeIs('whatsapp.*') ? 'active' : '' }}">
+                    <i class="bi bi-whatsapp me-2"></i> Log WhatsApp Gateway
+                </a>
+                <a href="{{ route('laporan.index') }}" class="nav-link {{ request()->routeIs('laporan.*') ? 'active' : '' }}">
+                    <i class="bi bi-file-earmark-bar-graph me-2"></i> Laporan & Ekspor
+                </a>
             </nav>
 
             <div class="pt-3 border-top border-white border-opacity-25 mt-3">

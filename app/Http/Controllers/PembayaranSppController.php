@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendWhatsappJob;
 use App\Models\KasOperasional;
 use App\Models\KategoriKas;
 use App\Models\PembayaranSpp;
 use App\Models\Santri;
 use App\Services\AuditLogService;
+use App\Services\WhatsappService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -63,6 +65,7 @@ class PembayaranSppController extends Controller
         $data = $request->validate([
             'bulan' => ['required', 'integer', 'between:1,12'],
             'tahun' => ['required', 'integer', 'min:2024', 'max:2100'],
+            'kirim_wa' => ['nullable', 'boolean'],
         ]);
 
         $santriAktif = Santri::with('tahunAjaran')
@@ -75,8 +78,9 @@ class PembayaranSppController extends Controller
 
         $dibuat = 0;
         $dilewati = 0;
+        $tagihanBaru = [];
 
-        DB::transaction(function () use ($santriAktif, $data, &$dibuat, &$dilewati) {
+        DB::transaction(function () use ($santriAktif, $data, &$dibuat, &$dilewati, &$tagihanBaru) {
             foreach ($santriAktif as $santri) {
                 $sudahAda = PembayaranSpp::where('santri_id', $santri->id)
                     ->where('bulan', $data['bulan'])
@@ -107,12 +111,32 @@ class PembayaranSppController extends Controller
                     'Generate tagihan SPP periode ' . self::$daftarBulan[$data['bulan']] . ' ' . $data['tahun']
                 );
 
+                $tagihanBaru[] = $spp;
                 $dibuat++;
             }
         });
 
+        // Jika opsi kirim notifikasi WA dicentang, masukkan ke antrean Queue dengan jeda 5-10 detik
+        $infoWa = '';
+        if ($request->boolean('kirim_wa') && count($tagihanBaru) > 0) {
+            $delay = 0;
+            foreach ($tagihanBaru as $spp) {
+                $spp->loadMissing('santri');
+                if (! empty($spp->santri->no_wa_wali)) {
+                    SendWhatsappJob::dispatch(
+                        nomorWa: $spp->santri->no_wa_wali,
+                        isiPesan: WhatsappService::templateTagihan($spp),
+                        tipePesan: 'tagihan',
+                        pembayaranSppId: $spp->id
+                    )->delay(now()->addSeconds($delay));
+                    $delay += random_int(5, 10);
+                }
+            }
+            $infoWa = " Notifikasi tagihan WA dijadwalkan ke antrean Queue.";
+        }
+
         return redirect()->route('spp.index', ['bulan' => $data['bulan'], 'tahun' => $data['tahun']])
-            ->with('success', "Generate selesai: {$dibuat} tagihan baru dibuat, {$dilewati} santri dilewati karena tagihan sudah ada.");
+            ->with('success', "Generate selesai: {$dibuat} tagihan baru dibuat, {$dilewati} santri dilewati karena tagihan sudah ada.{$infoWa}");
     }
 
     public function bayarTunai(Request $request, PembayaranSpp $pembayaranSpp)
@@ -158,7 +182,17 @@ class PembayaranSppController extends Controller
             );
         });
 
-        return back()->with('success', "Pembayaran tunai {$pembayaranSpp->kode_kuitansi} berhasil dilunaskan dan otomatis masuk Buku Kas Umum.");
+        $pembayaranSpp->refresh()->load('santri');
+        if (! empty($pembayaranSpp->santri->no_wa_wali)) {
+            SendWhatsappJob::dispatch(
+                nomorWa: $pembayaranSpp->santri->no_wa_wali,
+                isiPesan: WhatsappService::templateKuitansiLunas($pembayaranSpp),
+                tipePesan: 'kuitansi',
+                pembayaranSppId: $pembayaranSpp->id
+            );
+        }
+
+        return back()->with('success', "Pembayaran tunai {$pembayaranSpp->kode_kuitansi} berhasil dilunaskan, masuk Buku Kas Umum, dan E-Kuitansi WA dijadwalkan terkirim.");
     }
 
     public function unggahBukti(Request $request, PembayaranSpp $pembayaranSpp)
@@ -258,7 +292,17 @@ class PembayaranSppController extends Controller
                 );
             });
 
-            return back()->with('success', "Verifikasi disetujui! {$pembayaranSpp->kode_kuitansi} resmi LUNAS dan otomatis tercatat di Buku Kas Umum.");
+            $pembayaranSpp->refresh()->load('santri');
+            if (! empty($pembayaranSpp->santri->no_wa_wali)) {
+                SendWhatsappJob::dispatch(
+                    nomorWa: $pembayaranSpp->santri->no_wa_wali,
+                    isiPesan: WhatsappService::templateKuitansiLunas($pembayaranSpp),
+                    tipePesan: 'kuitansi',
+                    pembayaranSppId: $pembayaranSpp->id
+                );
+            }
+
+            return back()->with('success', "Verifikasi disetujui! {$pembayaranSpp->kode_kuitansi} resmi LUNAS, masuk Buku Kas Umum, dan E-Kuitansi WA dijadwalkan terkirim.");
         }
 
         $nilaiLama = $pembayaranSpp->only(['status', 'catatan_verifikasi']);
@@ -278,12 +322,19 @@ class PembayaranSppController extends Controller
             'Bukti pembayaran ditolak oleh bendahara: ' . $data['catatan_verifikasi']
         );
 
-        return back()->with('success', "Bukti pembayaran {$pembayaranSpp->kode_kuitansi} ditolak. Wali santri dapat mengunggah ulang bukti yang valid.");
+        $pembayaranSpp->refresh()->load('santri');
+        if (! empty($pembayaranSpp->santri->no_wa_wali)) {
+            SendWhatsappJob::dispatch(
+                nomorWa: $pembayaranSpp->santri->no_wa_wali,
+                isiPesan: WhatsappService::templateBuktiDitolak($pembayaranSpp),
+                tipePesan: 'penolakan_bukti',
+                pembayaranSppId: $pembayaranSpp->id
+            );
+        }
+
+        return back()->with('success', "Bukti pembayaran {$pembayaranSpp->kode_kuitansi} ditolak dan notifikasi WA pemberitahuan dijadwalkan ke wali santri.");
     }
 
-    /**
-     * Mekanisme Audit No Hard Delete: Pembatalan (Void) pelunasan SPP beserta pembatalan otomatis di Buku Kas Umum.
-     */
     public function voidPelunasan(Request $request, PembayaranSpp $pembayaranSpp)
     {
         if ($pembayaranSpp->status !== 'lunas') {
@@ -302,7 +353,6 @@ class PembayaranSppController extends Controller
                 'status', 'metode_bayar', 'qr_hash', 'verified_by', 'tanggal_bayar',
             ]);
 
-            // 1. Batalkan (VOID) seluruh entri Kas Masuk aktif yang terkait dengan SPP ini
             $kasTerkait = KasOperasional::where('pembayaran_spp_id', $pembayaranSpp->id)
                 ->where('is_void', false)
                 ->get();
@@ -327,7 +377,6 @@ class PembayaranSppController extends Controller
                 );
             }
 
-            // 2. Kembalikan tagihan SPP ke belum_lunas & hanguskan qr_hash lama
             $pembayaranSpp->update([
                 'status' => 'belum_lunas',
                 'metode_bayar' => null,
