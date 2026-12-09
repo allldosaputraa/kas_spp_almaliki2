@@ -5,9 +5,9 @@
     <title>Rekapitulasi & Tunggakan SPP</title>
     <style>
         body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #1f2937; margin: 14px; }
-        .kop { border-bottom: 2px solid #0f5132; padding-bottom: 8px; margin-bottom: 12px; text-align: center; }
-        .kop h2 { margin: 0; color: #0f5132; font-size: 14px; }
-        .kop p { margin: 2px 0 0; font-size: 9.5px; color: #4b5563; }
+        .kop-table { width: 100%; border-bottom: 2px solid #0f5132; padding-bottom: 8px; margin-bottom: 12px; }
+        .kop-table h2 { margin: 0; color: #0f5132; font-size: 14px; }
+        .kop-table p { margin: 2px 0 0; font-size: 9.5px; color: #4b5563; }
         table.data { width: 100%; border-collapse: collapse; margin-top: 8px; }
         table.data th, table.data td { border: 1px solid #94a3b8; padding: 5px 6px; }
         table.data th { background: #0f5132; color: #fff; text-align: left; }
@@ -19,11 +19,20 @@
 </head>
 <body>
     @php $labelBulan = $rekapSpp['bulan'] ? ($daftarBulan[$rekapSpp['bulan']] ?? $rekapSpp['bulan']) : 'Semua Bulan'; @endphp
-    <div class="kop">
-        <h2>PONDOK PESANTREN AL-MALIKI 2 BAHRUL ULUM JOMBANG</h2>
-        <p>LAPORAN REKAPITULASI & TUNGGAKAN SPP SANTRI — {{ strtoupper($labelBulan) }} {{ $rekapSpp['tahun'] }}</p>
-        <p>Filter Status: <strong>{{ strtoupper($rekapSpp['status_filter']) }}</strong> • Dicetak: {{ now()->format('d/m/Y H:i') }} WIB</p>
-    </div>
+    <table class="kop-table">
+        <tr>
+            @if(file_exists(public_path('images/logo-pondok.png')))
+                <td style="width:10%; vertical-align:middle;">
+                    <img src="{{ public_path('images/logo-pondok.png') }}" width="54" alt="Logo">
+                </td>
+            @endif
+            <td style="vertical-align:middle; text-align:center;">
+                <h2>PONDOK PESANTREN AL-MALIKI 2 BAHRUL ULUM JOMBANG</h2>
+                <p>LAPORAN REKAPITULASI & TUNGGAKAN SPP SANTRI — {{ strtoupper($labelBulan) }} {{ $rekapSpp['tahun'] }}</p>
+                <p>Filter Status: <strong>{{ strtoupper($rekapSpp['status_filter']) }}</strong> • Dicetak: {{ now()->format('d/m/Y H:i') }} WIB</p>
+            </td>
+        </tr>
+    </table>
 
     <table class="data">
         <thead>

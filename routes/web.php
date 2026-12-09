@@ -7,6 +7,7 @@ use App\Http\Controllers\KasOperasionalController;
 use App\Http\Controllers\KategoriKasController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PembayaranSppController;
+use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\SantriController;
 use App\Http\Controllers\TahunAjaranController;
 use App\Http\Controllers\WaliPortalController;
@@ -43,6 +44,8 @@ Route::post('/logout', [AuthController::class, 'logout'])
 // =========================================================================
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/profil', [ProfilController::class, 'edit'])->name('profil.edit');
+    Route::put('/profil', [ProfilController::class, 'update'])->name('profil.update');
 
     // Akses Lihat, Audit & Cetak Laporan (Bendahara & Pengasuh)
     Route::get('/spp', [PembayaranSppController::class, 'index'])->name('spp.index');

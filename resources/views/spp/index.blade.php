@@ -119,6 +119,12 @@
                                 <i class="bi bi-file-earmark-pdf"></i> Kuitansi
                             </a>
                             @if(auth()->user()->isBendahara())
+                                <form action="{{ route('whatsapp.kirim-satuan', $item) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Kirim Ulang E-Kuitansi ke WA Wali">
+                                        <i class="bi bi-whatsapp"></i>
+                                    </button>
+                                </form>
                                 <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalVoidSpp{{ $item->id }}" title="Batalkan Pelunasan (Void)">
                                     <i class="bi bi-arrow-counterclockwise"></i> Void
                                 </button>
@@ -131,6 +137,12 @@
                                 <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalBukti{{ $item->id }}">
                                     <i class="bi bi-upload"></i> Bukti
                                 </button>
+                                <form action="{{ route('whatsapp.kirim-satuan', $item) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Kirim Tagihan & Magic Link ke WA Wali">
+                                        <i class="bi bi-whatsapp"></i> WA
+                                    </button>
+                                </form>
                             @elseif($item->status === 'menunggu_verifikasi' && !$item->is_void)
                                 <button class="btn btn-warning btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalVerif{{ $item->id }}">
                                     <i class="bi bi-shield-check"></i> Verifikasi
@@ -162,7 +174,7 @@
                                         <label class="form-label small fw-semibold">Catatan (Opsional)</label>
                                         <input type="text" name="catatan_verifikasi" class="form-control" placeholder="Diterima tunai di kantor bendahara">
                                     </div>
-                                    <small class="text-muted"><i class="bi bi-info-circle"></i> Pelunasan otomatis masuk Kas (KM-01) & menerbitkan QR Code SHA-256.</small>
+                                    <small class="text-muted"><i class="bi bi-info-circle"></i> Pelunasan otomatis masuk Kas (KM-01), menerbitkan QR Code SHA-256, dan mengirim E-Kuitansi ke WA Wali.</small>
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
@@ -236,8 +248,8 @@
                                         <div class="mb-3">
                                             <label class="form-label small fw-semibold">Keputusan Verifikasi</label>
                                             <select name="keputusan" class="form-select" required>
-                                                <option value="setujui">Setujui & Lunaskan (Otomatis Masuk Kas)</option>
-                                                <option value="tolak">Tolak Bukti Pembayaran</option>
+                                                <option value="setujui">Setujui & Lunaskan (Otomatis Masuk Kas & Kirim Kuitansi WA)</option>
+                                                <option value="tolak">Tolak Bukti Pembayaran (Kirim Notifikasi WA)</option>
                                             </select>
                                         </div>
                                         <div class="mb-3">
@@ -255,7 +267,7 @@
                     </div>
                     @endif
 
-                    {{-- Modal Void Pelunasan SPP (No Hard Delete) --}}
+                    {{-- Modal Void Pelunasan SPP --}}
                     @if($item->status === 'lunas' && !$item->is_void)
                     <div class="modal fade" id="modalVoidSpp{{ $item->id }}" tabindex="-1">
                         <div class="modal-dialog">
@@ -316,7 +328,7 @@
             </div>
             <div class="modal-body">
                 <p class="small text-muted">Sistem akan membuat tagihan bulanan untuk seluruh santri berstatus <strong>Aktif</strong> sesuai golongan tarif masing-masing (santri yang sudah memiliki tagihan di periode sama otomatis dilewati).</p>
-                <div class="row g-3">
+                <div class="row g-3 mb-3">
                     <div class="col-md-7">
                         <label class="form-label small fw-semibold">Bulan</label>
                         <select name="bulan" class="form-select" required>
@@ -329,6 +341,12 @@
                         <label class="form-label small fw-semibold">Tahun</label>
                         <input type="number" name="tahun" class="form-control" value="{{ $tahun }}" required>
                     </div>
+                </div>
+                <div class="form-check bg-light p-2 ps-4 rounded border">
+                    <input class="form-check-input" type="checkbox" name="kirim_wa" value="1" id="checkKirimWa" checked>
+                    <label class="form-check-label small fw-semibold" for="checkKirimWa">
+                        <i class="bi bi-whatsapp text-success"></i> Langsung jadwalkan kirim notifikasi tagihan + Magic Link ke WhatsApp Wali Santri (jeda 5–10 detik)
+                    </label>
                 </div>
             </div>
             <div class="modal-footer">

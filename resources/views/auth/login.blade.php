@@ -13,16 +13,20 @@
             display: flex; align-items: center; justify-content: center;
             padding: 16px;
         }
-        .login-card { max-width: 420px; width: 100%; border: none; border-radius: 16px; }
+        .login-card { max-width: 430px; width: 100%; border: none; border-radius: 16px; }
     </style>
 </head>
 <body>
     <div class="card login-card shadow-lg">
         <div class="card-body p-4 p-md-5">
             <div class="text-center mb-4">
-                <div class="bg-success bg-opacity-10 text-success rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width:64px;height:64px;">
-                    <i class="bi bi-bank2 fs-2"></i>
-                </div>
+                @if(file_exists(public_path('images/logo-pondok.png')))
+                    <img src="{{ asset('images/logo-pondok.png') }}" alt="Logo PP Al-Maliki 2" class="mb-3" style="width:76px;height:76px;object-fit:contain;">
+                @else
+                    <div class="bg-success bg-opacity-10 text-success rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width:68px;height:68px;">
+                        <i class="bi bi-bank2 fs-2"></i>
+                    </div>
+                @endif
                 <h5 class="fw-bold mb-1">SIM Kas & SPP Pesantren</h5>
                 <p class="text-muted small mb-0">Pondok Pesantren Al-Maliki 2 Bahrul Ulum Jombang</p>
             </div>

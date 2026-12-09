@@ -5,9 +5,9 @@
     <title>Rekap SPP {{ $santri->nis }}</title>
     <style>
         body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1f2937; margin: 16px; }
-        .kop { border-bottom: 2px solid #0f5132; padding-bottom: 8px; margin-bottom: 14px; text-align: center; }
-        .kop h3 { margin: 0; color: #0f5132; font-size: 15px; }
-        .kop p { margin: 2px 0 0; font-size: 10px; color: #4b5563; }
+        .kop-table { width: 100%; border-bottom: 2px solid #0f5132; padding-bottom: 8px; margin-bottom: 14px; }
+        .kop-table h3 { margin: 0; color: #0f5132; font-size: 14.5px; }
+        .kop-table p { margin: 2px 0 0; font-size: 9.5px; color: #4b5563; }
         .info-table { width: 100%; margin-bottom: 12px; font-size: 11px; }
         .info-table td { padding: 3px 4px; }
         .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
@@ -18,10 +18,20 @@
     </style>
 </head>
 <body>
-    <div class="kop">
-        <h3>PONDOK PESANTREN AL-MALIKI 2 BAHRUL ULUM JOMBANG</h3>
-        <p>LAPORAN REKAPITULASI PEMBAYARAN SPP (SYAHRIYAH) SANTRI {{ $tahunFilter ? 'TAHUN ' . $tahunFilter : '(SELURUH PERIODE)' }}</p>
-    </div>
+    <table class="kop-table">
+        <tr>
+            @if(file_exists(public_path('images/logo-pondok.png')))
+                <td style="width:12%; vertical-align:middle;">
+                    <img src="{{ public_path('images/logo-pondok.png') }}" width="54" alt="Logo">
+                </td>
+            @endif
+            <td style="vertical-align:middle; text-align:center;">
+                <h3>PONDOK PESANTREN AL-MALIKI 2 BAHRUL ULUM JOMBANG</h3>
+                <p>NSP: 510035170229 • Jl. K.H. Wahab Hasbulloh Tambakberas RT 03/RW 04, Jombang</p>
+                <p style="font-weight:bold; color:#111827;">LAPORAN REKAPITULASI PEMBAYARAN SPP (SYAHRIYAH) SANTRI {{ $tahunFilter ? 'TAHUN ' . $tahunFilter : '' }}</p>
+            </td>
+        </tr>
+    </table>
 
     <table class="info-table">
         <tr>

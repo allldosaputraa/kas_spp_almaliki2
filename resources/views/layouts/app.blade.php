@@ -9,12 +9,12 @@
     <style>
         body { background-color: #f4f7f6; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
         .sidebar { min-height: 100vh; width: 260px; background: linear-gradient(180deg, #0f5132 0%, #0a3622 100%); }
-        .sidebar .nav-link { color: rgba(255,255,255,0.82); border-radius: 8px; padding: 10px 14px; margin-bottom: 4px; }
+        .sidebar .nav-link { color: rgba(255,255,255,0.82); border-radius: 8px; padding: 9px 14px; margin-bottom: 3px; font-size: 0.94rem; }
         .sidebar .nav-link:hover, .sidebar .nav-link.active { background-color: rgba(255,255,255,0.16); color: #fff; font-weight: 600; }
-        .sidebar .nav-section { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255,255,255,0.5); padding: 14px 14px 6px; }
-        .mobile-nav .nav-link { color: rgba(255,255,255,0.85); border-radius: 8px; padding: 10px 12px; margin-bottom: 4px; }
+        .sidebar .nav-section { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255,255,255,0.5); padding: 12px 14px 5px; }
+        .mobile-nav .nav-link { color: rgba(255,255,255,0.85); border-radius: 8px; padding: 9px 12px; margin-bottom: 3px; }
         .mobile-nav .nav-link:hover, .mobile-nav .nav-link.active { background-color: rgba(255,255,255,0.18); color: #fff; font-weight: 600; }
-        .mobile-nav .nav-section { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255,255,255,0.5); padding: 12px 12px 4px; }
+        .mobile-nav .nav-section { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255,255,255,0.5); padding: 10px 12px 4px; }
         .card { border: none; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
         @media (min-width: 992px) { .main-wrapper { margin-left: 260px; } }
     </style>
@@ -23,8 +23,12 @@
     {{-- Sidebar Desktop --}}
     <aside class="sidebar text-white position-fixed top-0 start-0 d-none d-lg-flex flex-column p-3">
         <div class="d-flex align-items-center gap-2 pb-3 mb-2 border-bottom border-white border-opacity-25">
-            <div class="bg-white text-success rounded-3 d-flex align-items-center justify-content-center" style="width:40px;height:40px;">
-                <i class="bi bi-bank2 fs-5"></i>
+            <div class="bg-white text-success rounded-3 d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0" style="width:42px;height:42px;">
+                @if(file_exists(public_path('images/logo-pondok.png')))
+                    <img src="{{ asset('images/logo-pondok.png') }}" alt="Logo PP Al-Maliki 2" style="width:36px;height:36px;object-fit:contain;">
+                @else
+                    <i class="bi bi-bank2 fs-5"></i>
+                @endif
             </div>
             <div>
                 <div class="fw-bold lh-1">PP Al-Maliki 2</div>
@@ -68,6 +72,11 @@
             <a href="{{ route('laporan.index') }}" class="nav-link {{ request()->routeIs('laporan.*') ? 'active' : '' }}">
                 <i class="bi bi-file-earmark-bar-graph me-2"></i> Laporan & Ekspor
             </a>
+
+            <div class="nav-section">Akun</div>
+            <a href="{{ route('profil.edit') }}" class="nav-link {{ request()->routeIs('profil.*') ? 'active' : '' }}">
+                <i class="bi bi-person-gear me-2"></i> Profil & Kata Sandi
+            </a>
         </nav>
 
         <div class="pt-3 border-top border-white border-opacity-25">
@@ -85,7 +94,14 @@
     {{-- Offcanvas Mobile --}}
     <div class="offcanvas offcanvas-start text-white" style="background:#0f5132;width:270px;" tabindex="-1" id="mobileSidebar">
         <div class="offcanvas-header border-bottom border-white border-opacity-25">
-            <h6 class="offcanvas-title fw-bold"><i class="bi bi-bank2 me-2"></i>PP Al-Maliki 2</h6>
+            <h6 class="offcanvas-title fw-bold">
+                @if(file_exists(public_path('images/logo-pondok.png')))
+                    <img src="{{ asset('images/logo-pondok.png') }}" alt="Logo" style="width:24px;height:24px;object-fit:contain;" class="me-2 bg-white rounded p-1">
+                @else
+                    <i class="bi bi-bank2 me-2"></i>
+                @endif
+                PP Al-Maliki 2
+            </h6>
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
         </div>
         <div class="offcanvas-body d-flex flex-column">
@@ -125,6 +141,11 @@
                 <a href="{{ route('laporan.index') }}" class="nav-link {{ request()->routeIs('laporan.*') ? 'active' : '' }}">
                     <i class="bi bi-file-earmark-bar-graph me-2"></i> Laporan & Ekspor
                 </a>
+
+                <div class="nav-section">Akun</div>
+                <a href="{{ route('profil.edit') }}" class="nav-link {{ request()->routeIs('profil.*') ? 'active' : '' }}">
+                    <i class="bi bi-person-gear me-2"></i> Profil & Kata Sandi
+                </a>
             </nav>
 
             <div class="pt-3 border-top border-white border-opacity-25 mt-3">
@@ -150,6 +171,9 @@
                 <h5 class="mb-0 fw-bold text-dark">@yield('page_title', 'Dashboard')</h5>
             </div>
             <div class="d-flex align-items-center gap-2">
+                <a href="{{ route('profil.edit') }}" class="btn btn-light btn-sm border d-none d-sm-inline-flex align-items-center gap-1">
+                    <i class="bi bi-person-circle"></i> {{ auth()->user()->username }}
+                </a>
                 <span class="badge {{ auth()->user()->isPengasuh() ? 'text-bg-primary' : 'text-bg-success' }} text-uppercase">
                     {{ auth()->user()->role }}
                 </span>

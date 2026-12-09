@@ -16,8 +16,12 @@
     <div class="hero-header py-4 px-3 mb-4">
         <div class="container" style="max-width: 760px;">
             <div class="d-flex align-items-center gap-3">
-                <div class="bg-white text-success rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width:48px;height:48px;">
-                    <i class="bi bi-bank2 fs-4"></i>
+                <div class="bg-white text-success rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 overflow-hidden" style="width:52px;height:52px;">
+                    @if(file_exists(public_path('images/logo-pondok.png')))
+                        <img src="{{ asset('images/logo-pondok.png') }}" alt="Logo PP Al-Maliki 2" style="width:44px;height:44px;object-fit:contain;">
+                    @else
+                        <i class="bi bi-bank2 fs-4"></i>
+                    @endif
                 </div>
                 <div>
                     <h5 class="fw-bold mb-0">Portal Wali Santri — PP Al-Maliki 2</h5>
@@ -132,13 +136,46 @@
                     </div>
                 @endif
 
-                <div class="alert alert-info small">
-                    <strong>Instruksi Pembayaran Resmi PP Al-Maliki 2:</strong>
-                    <ul class="mb-0 mt-1 ps-3">
-                        <li><strong>Transfer Bank:</strong> Nomor Rekening Pondok <strong>0111241767</strong> a.n. PP Al-Maliki 2 Bahrul Ulum.</li>
-                        <li><strong>QRIS Statis Yayasan:</strong> Pindai kode QRIS resmi pondok sesuai nominal <strong>Rp {{ number_format($tagihan->nominal, 0, ',', '.') }}</strong>.</li>
-                        <li><strong>Tunai:</strong> Dapat dibayarkan langsung di loket kantor Bendahara Pondok.</li>
-                    </ul>
+                {{-- Pilihan Kanal Pembayaran Resmi (Transfer Bank & QRIS Statis Yayasan) --}}
+                <div class="row g-3 mb-3">
+                    <div class="col-md-7">
+                        <div class="border rounded-3 p-3 bg-light h-100">
+                            <div class="small fw-bold text-success mb-2"><i class="bi bi-bank me-1"></i> Jalur 1: Transfer Rekening Resmi Pondok</div>
+                            <div class="bg-white p-2 px-3 rounded border d-flex justify-content-between align-items-center mb-2">
+                                <div>
+                                    <div class="text-muted" style="font-size:0.72rem;">Nomor Rekening Pondok</div>
+                                    <div class="fw-bold fs-5 font-monospace" id="noRekPondok">0111241767</div>
+                                    <div class="small text-muted">a.n. PP Al-Maliki 2 Bahrul Ulum</div>
+                                </div>
+                                <button type="button" class="btn btn-outline-success btn-sm" onclick="salinRekening()">
+                                    <i class="bi bi-clipboard"></i> <span id="txtSalin">Salin</span>
+                                </button>
+                            </div>
+                            <small class="text-muted d-block">
+                                <i class="bi bi-cash-stack"></i> <strong>Jalur 2 (Tunai):</strong> Dapat dibayarkan langsung di loket kantor Bendahara Pondok.
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="col-md-5">
+                        <div class="border rounded-3 p-3 bg-light h-100 text-center">
+                            <div class="small fw-bold text-success mb-2"><i class="bi bi-qr-code me-1"></i> Jalur 3: QRIS Statis Yayasan</div>
+                            @if(file_exists(public_path('images/qris-pondok.png')))
+                                <a href="{{ asset('images/qris-pondok.png') }}" target="_blank">
+                                    <img src="{{ asset('images/qris-pondok.png') }}" alt="QRIS PP Al-Maliki 2" class="img-fluid rounded border bg-white p-1 mb-2" style="max-height:145px;">
+                                </a>
+                                <div>
+                                    <a href="{{ asset('images/qris-pondok.png') }}" download="QRIS-PP-Al-Maliki-2.png" class="btn btn-outline-dark btn-sm py-0 px-2">
+                                        <i class="bi bi-download"></i> Unduh Gambar QRIS
+                                    </a>
+                                </div>
+                            @else
+                                <div class="bg-white border rounded p-3 text-muted small">
+                                    Scan QRIS Resmi Yayasan PP Al-Maliki 2 (Rp {{ number_format($tagihan->nominal, 0, ',', '.') }})
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
 
                 <form action="{{ route('wali.unggah-bukti', $tagihan->magic_token) }}" method="POST" enctype="multipart/form-data" class="border rounded-3 p-3 bg-white">
@@ -225,5 +262,16 @@
             </div>
         </div>
     </div>
+
+    <script>
+        function salinRekening() {
+            const rek = document.getElementById('noRekPondok').innerText.trim();
+            navigator.clipboard.writeText(rek).then(() => {
+                const el = document.getElementById('txtSalin');
+                el.innerText = 'Tersalin!';
+                setTimeout(() => { el.innerText = 'Salin'; }, 2000);
+            });
+        }
+    </script>
 </body>
 </html>
