@@ -60,6 +60,11 @@ class KasOperasional extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function pembatal()
+    {
+        return $this->belongsTo(User::class, 'voided_by');
+    }
+
     public function transaksiAsal()
     {
         return $this->belongsTo(self::class, 'reversal_of_id');

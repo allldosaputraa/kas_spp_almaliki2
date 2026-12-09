@@ -50,16 +50,18 @@
                 </a>
             @endif
 
-            <div class="nav-section">Transaksi Keuangan</div>
+            <div class="nav-section">Transaksi & Audit</div>
             <a href="{{ route('spp.index') }}" class="nav-link {{ request()->routeIs('spp.*') ? 'active' : '' }}">
                 <i class="bi bi-receipt me-2"></i> Pembayaran SPP
             </a>
             <a href="{{ route('kas.index') }}" class="nav-link {{ request()->routeIs('kas.*') ? 'active' : '' }}">
                 <i class="bi bi-journal-text me-2"></i> Kas Operasional
             </a>
+            <a href="{{ route('audit.index') }}" class="nav-link {{ request()->routeIs('audit.*') ? 'active' : '' }}">
+                <i class="bi bi-shield-check me-2"></i> Audit & Rekonsiliasi
+            </a>
 
             <div class="nav-section">Modul Berikutnya</div>
-            <span class="nav-link text-white-50"><i class="bi bi-shield-check me-2"></i> Audit & Rekonsiliasi (Fase 4)</span>
             <span class="nav-link text-white-50"><i class="bi bi-whatsapp me-2"></i> Log WhatsApp (Fase 5)</span>
         </nav>
 
@@ -100,16 +102,18 @@
                     </a>
                 @endif
 
-                <div class="nav-section">Transaksi Keuangan</div>
+                <div class="nav-section">Transaksi & Audit</div>
                 <a href="{{ route('spp.index') }}" class="nav-link {{ request()->routeIs('spp.*') ? 'active' : '' }}">
                     <i class="bi bi-receipt me-2"></i> Pembayaran SPP
                 </a>
                 <a href="{{ route('kas.index') }}" class="nav-link {{ request()->routeIs('kas.*') ? 'active' : '' }}">
                     <i class="bi bi-journal-text me-2"></i> Kas Operasional
                 </a>
+                <a href="{{ route('audit.index') }}" class="nav-link {{ request()->routeIs('audit.*') ? 'active' : '' }}">
+                    <i class="bi bi-shield-check me-2"></i> Audit & Rekonsiliasi
+                </a>
 
                 <div class="nav-section">Modul Berikutnya</div>
-                <span class="nav-link text-white-50"><i class="bi bi-shield-check me-2"></i> Audit & Rekonsiliasi (Fase 4)</span>
                 <span class="nav-link text-white-50"><i class="bi bi-whatsapp me-2"></i> Log WhatsApp (Fase 5)</span>
             </nav>
 

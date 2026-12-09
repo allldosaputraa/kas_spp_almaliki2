@@ -18,7 +18,7 @@ class KasOperasionalController extends Controller
         $tahun = $request->input('tahun', date('Y'));
         $jenis = $request->input('jenis');
 
-        $query = KasOperasional::with(['kategoriKas', 'pencatat', 'pembayaranSpp.santri'])
+        $query = KasOperasional::with(['kategoriKas', 'pencatat', 'pembatal', 'transaksiAsal', 'pembayaranSpp.santri'])
             ->orderByDesc('tanggal_transaksi')
             ->orderByDesc('id');
 
@@ -36,7 +36,6 @@ class KasOperasionalController extends Controller
 
         $transaksi = $query->paginate(15)->withQueryString();
 
-        // Hitung ringkasan kas aktif (exclude transaksi is_void = true)
         $baseSummary = KasOperasional::where('is_void', false);
         if ($tahun) {
             $baseSummary->whereYear('tanggal_transaksi', $tahun);
@@ -49,11 +48,9 @@ class KasOperasionalController extends Controller
         $totalKeluarPeriode = (clone $baseSummary)->where('jenis', 'keluar')->sum('nominal');
         $saldoPeriode = $totalMasukPeriode - $totalKeluarPeriode;
 
-        // Saldo akumulatif seluruh waktu (Buku Kas Umum)
         $saldoKeseluruhan = KasOperasional::where('is_void', false)->where('jenis', 'masuk')->sum('nominal')
             - KasOperasional::where('is_void', false)->where('jenis', 'keluar')->sum('nominal');
 
-        // Kategori manual (KM-01 dikecualikan dari input manual karena khusus sinkronisasi otomatis SPP)
         $kategoriMasuk = KategoriKas::where('jenis', 'masuk')->where('kode_kategori', '!=', 'KM-01')->get();
         $kategoriKeluar = KategoriKas::where('jenis', 'keluar')->get();
         $daftarBulan = PembayaranSppController::$daftarBulan;
@@ -128,5 +125,80 @@ class KasOperasionalController extends Controller
 
         return redirect()->route('kas.index')
             ->with('success', 'Transaksi kas ' . $data['jenis'] . ' berhasil dicatat pada Buku Kas Umum.');
+    }
+
+    /**
+     * Mekanisme Audit No Hard Delete: Void murni atau Jurnal Koreksi (Reversal) dengan nominal pengganti.
+     */
+    public function void(Request $request, KasOperasional $kasOperasional)
+    {
+        if ($kasOperasional->is_void) {
+            return back()->with('error', 'Transaksi kas ini sudah berstatus VOID.');
+        }
+
+        if ($kasOperasional->pembayaran_spp_id) {
+            return back()->with('error', 'Transaksi ini berasal dari sinkronisasi otomatis SPP. Lakukan pembatalan (Void) melalui menu Pembayaran SPP agar kuitansi santri ikut sinkron.');
+        }
+
+        $data = $request->validate([
+            'void_reason' => ['required', 'string', 'min:5', 'max:500'],
+            'nominal_koreksi' => ['nullable', 'integer', 'min:100'],
+        ], [
+            'void_reason.required' => 'Alasan pembatalan/koreksi wajib diisi untuk jejak audit.',
+            'void_reason.min' => 'Alasan minimal 5 karakter.',
+        ]);
+
+        DB::transaction(function () use ($data, $kasOperasional) {
+            $nilaiLama = $kasOperasional->only(['kode_transaksi', 'jenis', 'nominal', 'is_void']);
+
+            // 1. Tandai transaksi lama sebagai VOID (tidak dihapus dari database)
+            $kasOperasional->update([
+                'is_void' => true,
+                'void_reason' => $data['void_reason'],
+                'voided_by' => Auth::id(),
+                'voided_at' => now(),
+            ]);
+
+            AuditLogService::record(
+                'kas_operasional',
+                $kasOperasional->id,
+                'VOID_KAS',
+                $nilaiLama,
+                ['is_void' => true, 'void_reason' => $data['void_reason']],
+                'Pembatalan (Void) kas operasional: ' . $data['void_reason']
+            );
+
+            // 2. Jika diisi Nominal Koreksi, buat transaksi pengganti yang tertaut via reversal_of_id
+            if (! empty($data['nominal_koreksi'])) {
+                $prefix = $kasOperasional->jenis === 'masuk' ? 'KM-KOR-' : 'KK-KOR-';
+
+                $koreksi = KasOperasional::create([
+                    'kategori_kas_id' => $kasOperasional->kategori_kas_id,
+                    'user_id' => Auth::id(),
+                    'kode_transaksi' => $prefix . now()->format('YmdHis') . '-' . Str::upper(Str::random(3)),
+                    'tanggal_transaksi' => $kasOperasional->tanggal_transaksi,
+                    'jenis' => $kasOperasional->jenis,
+                    'nominal' => $data['nominal_koreksi'],
+                    'uraian' => "[KOREKSI dari {$kasOperasional->kode_transaksi}] {$kasOperasional->uraian}",
+                    'bukti_nota_path' => $kasOperasional->bukti_nota_path,
+                    'reversal_of_id' => $kasOperasional->id,
+                ]);
+
+                AuditLogService::record(
+                    'kas_operasional',
+                    $koreksi->id,
+                    'REVERSAL_KOREKSI_KAS',
+                    ['nominal_lama' => $kasOperasional->nominal, 'kode_asal' => $kasOperasional->kode_transaksi],
+                    $koreksi->only(['kode_transaksi', 'nominal', 'reversal_of_id']),
+                    'Jurnal koreksi nominal dari ' . $kasOperasional->kode_transaksi . ': ' . $data['void_reason']
+                );
+            }
+        });
+
+        $pesan = ! empty($data['nominal_koreksi'])
+            ? "Transaksi {$kasOperasional->kode_transaksi} berhasil di-VOID dan diganti jurnal koreksi senilai Rp " . number_format($data['nominal_koreksi'], 0, ',', '.') . '.'
+            : "Transaksi {$kasOperasional->kode_transaksi} berhasil di-VOID tanpa menghapus riwayat audit.";
+
+        return back()->with('success', $pesan);
     }
 }

@@ -58,9 +58,6 @@ class PembayaranSppController extends Controller
         return view('spp.index', compact('tagihan', 'bulan', 'tahun', 'status', 'ringkasan', 'daftarBulan'));
     }
 
-    /**
-     * Generate tagihan SPP bulanan massal untuk seluruh santri aktif.
-     */
     public function generate(Request $request)
     {
         $data = $request->validate([
@@ -118,9 +115,6 @@ class PembayaranSppController extends Controller
             ->with('success', "Generate selesai: {$dibuat} tagihan baru dibuat, {$dilewati} santri dilewati karena tagihan sudah ada.");
     }
 
-    /**
-     * Jalur 1: Pelunasan Tunai di loket Bendahara (langsung Lunas + sinkron otomatis ke Kas).
-     */
     public function bayarTunai(Request $request, PembayaranSpp $pembayaranSpp)
     {
         if ($pembayaranSpp->status === 'lunas' || $pembayaranSpp->is_void) {
@@ -139,6 +133,7 @@ class PembayaranSppController extends Controller
                 $pembayaranSpp->santri_id,
                 $pembayaranSpp->nominal,
                 now()->timestamp,
+                Str::random(16),
                 config('app.key'),
             ]));
 
@@ -148,7 +143,7 @@ class PembayaranSppController extends Controller
                 'qr_hash' => $qrHash,
                 'verified_by' => Auth::id(),
                 'tanggal_bayar' => now(),
-                'catatan_verifikasi' => $request->catatan_verifikasi ?? 'Pembayaran tunai di loket bendahara.',
+                'catatan_verifikasi' => $request->catatan_verifikasi ?: 'Pembayaran tunai di loket bendahara.',
             ]);
 
             $this->sinkronkanKeKas($pembayaranSpp);
@@ -166,10 +161,6 @@ class PembayaranSppController extends Controller
         return back()->with('success', "Pembayaran tunai {$pembayaranSpp->kode_kuitansi} berhasil dilunaskan dan otomatis masuk Buku Kas Umum.");
     }
 
-    /**
-     * Jalur 2 & 3: Unggah Bukti Transfer Bank / QRIS Statis (Anti-Duplikasi via File Hashing SHA-256).
-     * Status hanya berubah menjadi 'menunggu_verifikasi' (Maker-Checker), belum melunaskan tagihan.
-     */
     public function unggahBukti(Request $request, PembayaranSpp $pembayaranSpp)
     {
         if ($pembayaranSpp->status === 'lunas' || $pembayaranSpp->is_void) {
@@ -185,7 +176,6 @@ class PembayaranSppController extends Controller
             'bukti_bayar.max' => 'Ukuran berkas maksimal 2 MB.',
         ]);
 
-        // Hitung File Hash SHA-256 untuk deteksi duplikasi struk lama
         $file = $request->file('bukti_bayar');
         $fileHash = hash_file('sha256', $file->getRealPath());
 
@@ -222,9 +212,6 @@ class PembayaranSppController extends Controller
         return back()->with('success', "Bukti pembayaran {$pembayaranSpp->kode_kuitansi} berhasil diunggah. Status kini Menunggu Verifikasi Bendahara.");
     }
 
-    /**
-     * Validasi Maker-Checker oleh Bendahara terhadap mutasi rekening 0111241767 / settlement QRIS.
-     */
     public function verifikasi(Request $request, PembayaranSpp $pembayaranSpp)
     {
         if ($pembayaranSpp->status !== 'menunggu_verifikasi' || $pembayaranSpp->is_void) {
@@ -247,6 +234,7 @@ class PembayaranSppController extends Controller
                     $pembayaranSpp->santri_id,
                     $pembayaranSpp->nominal,
                     now()->timestamp,
+                    Str::random(16),
                     config('app.key'),
                 ]));
 
@@ -273,7 +261,6 @@ class PembayaranSppController extends Controller
             return back()->with('success', "Verifikasi disetujui! {$pembayaranSpp->kode_kuitansi} resmi LUNAS dan otomatis tercatat di Buku Kas Umum.");
         }
 
-        // Jika ditolak
         $nilaiLama = $pembayaranSpp->only(['status', 'catatan_verifikasi']);
 
         $pembayaranSpp->update([
@@ -295,8 +282,77 @@ class PembayaranSppController extends Controller
     }
 
     /**
-     * Sinkronisasi atomik pelunasan SPP masuk ke Buku Kas Operasional (Kategori KM-01).
+     * Mekanisme Audit No Hard Delete: Pembatalan (Void) pelunasan SPP beserta pembatalan otomatis di Buku Kas Umum.
      */
+    public function voidPelunasan(Request $request, PembayaranSpp $pembayaranSpp)
+    {
+        if ($pembayaranSpp->status !== 'lunas') {
+            return back()->with('error', 'Hanya tagihan berstatus LUNAS yang dapat dilakukan Void/Pembatalan pelunasan.');
+        }
+
+        $data = $request->validate([
+            'void_reason' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'void_reason.required' => 'Alasan pembatalan (Void) wajib diisi untuk jejak audit.',
+            'void_reason.min' => 'Alasan pembatalan minimal 5 karakter agar jelas saat diaudit Pengasuh.',
+        ]);
+
+        DB::transaction(function () use ($data, $pembayaranSpp) {
+            $nilaiLama = $pembayaranSpp->only([
+                'status', 'metode_bayar', 'qr_hash', 'verified_by', 'tanggal_bayar',
+            ]);
+
+            // 1. Batalkan (VOID) seluruh entri Kas Masuk aktif yang terkait dengan SPP ini
+            $kasTerkait = KasOperasional::where('pembayaran_spp_id', $pembayaranSpp->id)
+                ->where('is_void', false)
+                ->get();
+
+            foreach ($kasTerkait as $kas) {
+                $kasLama = $kas->only(['is_void', 'nominal', 'kode_transaksi']);
+
+                $kas->update([
+                    'is_void' => true,
+                    'void_reason' => "Void otomatis dari pembatalan pelunasan {$pembayaranSpp->kode_kuitansi}: {$data['void_reason']}",
+                    'voided_by' => Auth::id(),
+                    'voided_at' => now(),
+                ]);
+
+                AuditLogService::record(
+                    'kas_operasional',
+                    $kas->id,
+                    'VOID_KAS_SPP',
+                    $kasLama,
+                    ['is_void' => true, 'void_reason' => $kas->void_reason],
+                    "Pembatalan otomatis kas masuk SPP {$pembayaranSpp->kode_kuitansi}"
+                );
+            }
+
+            // 2. Kembalikan tagihan SPP ke belum_lunas & hanguskan qr_hash lama
+            $pembayaranSpp->update([
+                'status' => 'belum_lunas',
+                'metode_bayar' => null,
+                'qr_hash' => null,
+                'verified_by' => null,
+                'tanggal_bayar' => null,
+                'void_reason' => $data['void_reason'],
+                'voided_by' => Auth::id(),
+                'voided_at' => now(),
+                'catatan_verifikasi' => 'Pelunasan sebelumnya dibatalkan (VOID): ' . $data['void_reason'],
+            ]);
+
+            AuditLogService::record(
+                'pembayaran_spp',
+                $pembayaranSpp->id,
+                'VOID_PELUNASAN_SPP',
+                $nilaiLama,
+                ['status' => 'belum_lunas', 'qr_hash' => null, 'void_reason' => $data['void_reason']],
+                'Pembatalan (Void) pelunasan SPP: ' . $data['void_reason']
+            );
+        });
+
+        return back()->with('success', "Pelunasan {$pembayaranSpp->kode_kuitansi} berhasil di-VOID. Saldo Buku Kas Umum otomatis dikoreksi dan QR kuitansi lama telah dihanguskan.");
+    }
+
     private function sinkronkanKeKas(PembayaranSpp $pembayaranSpp): void
     {
         $kategoriSpp = KategoriKas::where('kode_kategori', 'KM-01')->firstOrFail();

@@ -69,14 +69,24 @@
                     <th>Bukti / Nota</th>
                     <th class="text-end">Kas Masuk</th>
                     <th class="text-end">Kas Keluar</th>
+                    @if(auth()->user()->isBendahara())
+                        <th class="text-end">Audit</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
                 @forelse($transaksi as $row)
-                <tr class="{{ $row->is_void ? 'table-secondary text-decoration-line-through' : '' }}">
+                <tr class="{{ $row->is_void ? 'table-secondary' : '' }}">
                     <td class="text-nowrap">
-                        <div class="fw-semibold small">{{ $row->tanggal_transaksi->format('d/m/Y') }}</div>
+                        <div class="fw-semibold small {{ $row->is_void ? 'text-decoration-line-through text-muted' : '' }}">
+                            {{ $row->tanggal_transaksi->format('d/m/Y') }}
+                        </div>
                         <small class="text-muted font-monospace">{{ $row->kode_transaksi }}</small>
+                        @if($row->is_void)
+                            <div><span class="badge text-bg-dark">VOID</span></div>
+                        @elseif($row->reversal_of_id)
+                            <div><span class="badge text-bg-info">KOREKSI</span></div>
+                        @endif
                     </td>
                     <td>
                         <span class="badge {{ $row->jenis === 'masuk' ? 'text-bg-success' : 'text-bg-danger' }}">
@@ -85,13 +95,19 @@
                         <div class="small">{{ $row->kategoriKas->nama_kategori }}</div>
                     </td>
                     <td>
-                        <div>{{ $row->uraian }}</div>
+                        <div class="{{ $row->is_void ? 'text-decoration-line-through text-muted' : '' }}">{{ $row->uraian }}</div>
                         <small class="text-muted">
-                            Dicatat oleh: {{ $row->pencatat->name }}
+                            Dicatat: {{ $row->pencatat->name }}
                             @if($row->pembayaran_spp_id)
                                 • <span class="text-success fw-semibold">Sinkron Otomatis SPP</span>
                             @endif
                         </small>
+                        @if($row->is_void)
+                            <div class="small text-danger mt-1">
+                                <i class="bi bi-info-circle"></i> Alasan Void: {{ $row->void_reason }}
+                                ({{ $row->pembatal->name ?? '-' }}, {{ $row->voided_at?->format('d/m/Y H:i') }})
+                            </div>
+                        @endif
                     </td>
                     <td>
                         @if($row->bukti_nota_path)
@@ -102,22 +118,74 @@
                             <span class="text-muted small">-</span>
                         @endif
                     </td>
-                    <td class="text-end fw-semibold text-success text-nowrap">
+                    <td class="text-end fw-semibold text-success text-nowrap {{ $row->is_void ? 'text-decoration-line-through text-muted' : '' }}">
                         {{ $row->jenis === 'masuk' ? 'Rp ' . number_format($row->nominal, 0, ',', '.') : '-' }}
                     </td>
-                    <td class="text-end fw-semibold text-danger text-nowrap">
+                    <td class="text-end fw-semibold text-danger text-nowrap {{ $row->is_void ? 'text-decoration-line-through text-muted' : '' }}">
                         {{ $row->jenis === 'keluar' ? 'Rp ' . number_format($row->nominal, 0, ',', '.') : '-' }}
                     </td>
+                    @if(auth()->user()->isBendahara())
+                        <td class="text-end text-nowrap">
+                            @if($row->is_void)
+                                <span class="text-muted small">Dibatalkan</span>
+                            @elseif($row->pembayaran_spp_id)
+                                <span class="text-muted small" title="Lakukan Void dari menu Pembayaran SPP">Via SPP</span>
+                            @else
+                                <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalVoidKas{{ $row->id }}">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Void/Koreksi
+                                </button>
+                            @endif
+                        </td>
+                    @endif
                 </tr>
+
+                {{-- Modal Void / Jurnal Koreksi Kas Manual --}}
+                @if(auth()->user()->isBendahara() && !$row->is_void && !$row->pembayaran_spp_id)
+                <div class="modal fade" id="modalVoidKas{{ $row->id }}" tabindex="-1">
+                    <div class="modal-dialog">
+                        <form action="{{ route('kas.void', $row) }}" method="POST" class="modal-content">
+                            @csrf
+                            <div class="modal-header bg-danger text-white">
+                                <h6 class="modal-title fw-bold"><i class="bi bi-shield-exclamation me-1"></i> Void / Jurnal Koreksi Kas</h6>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="alert alert-light border small">
+                                    <strong>Kode:</strong> {{ $row->kode_transaksi }}<br>
+                                    <strong>Uraian:</strong> {{ $row->uraian }}<br>
+                                    <strong>Nominal Lama:</strong> Rp {{ number_format($row->nominal, 0, ',', '.') }}
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold">Alasan Void / Koreksi <span class="text-danger">*</span></label>
+                                    <textarea name="void_reason" class="form-control" rows="2" placeholder="Contoh: Salah ketik nominal nota belanja dapur" required></textarea>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-semibold">Nominal Koreksi Pengganti (Opsional)</label>
+                                    <input type="number" name="nominal_koreksi" class="form-control" min="100" placeholder="Kosongkan jika hanya membatalkan total (Void murni)">
+                                    <small class="text-muted">Jika diisi, sistem otomatis mem-VOID transaksi lama dan membuat jurnal pengganti yang tertaut di riwayat audit.</small>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
+                                <button type="submit" class="btn btn-danger btn-sm">Proses Void / Koreksi</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                @endif
                 @empty
-                <tr><td colspan="6" class="text-center text-muted py-4">Belum ada transaksi kas pada periode ini.</td></tr>
+                <tr>
+                    <td colspan="{{ auth()->user()->isBendahara() ? 7 : 6 }}" class="text-center text-muted py-4">
+                        Belum ada transaksi kas pada periode ini.
+                    </td>
+                </tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 
     <div class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <small class="text-muted"><i class="bi bi-shield-lock"></i> Mekanisme <strong>No Hard Delete</strong> aktif: transaksi kas tidak dapat dihapus permanen.</small>
+        <small class="text-muted"><i class="bi bi-shield-lock"></i> Mekanisme <strong>No Hard Delete</strong> aktif: koreksi wajib melalui Void/Reversal dan terekam di <code>audit_logs</code>.</small>
         <div>{{ $transaksi->links() }}</div>
     </div>
 </div>

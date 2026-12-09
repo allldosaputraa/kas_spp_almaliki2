@@ -30,7 +30,6 @@
 </div>
 
 <div class="card p-3 p-md-4">
-    {{-- Filter & Tombol Generate --}}
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <form method="GET" action="{{ route('spp.index') }}" class="d-flex flex-wrap gap-2 align-items-center">
             <select name="bulan" class="form-select form-select-sm" style="width:130px;">
@@ -61,15 +60,13 @@
         <table class="table table-hover align-middle">
             <thead class="table-light">
                 <tr>
-                    <th>Kode Kuitansi</th>
+                    <th>Kode & Magic Link</th>
                     <th>Santri & Kamar</th>
                     <th>Nominal</th>
                     <th>Metode</th>
                     <th>Status</th>
                     <th>Tgl Bayar</th>
-                    @if(auth()->user()->isBendahara())
-                        <th class="text-end">Aksi</th>
-                    @endif
+                    <th class="text-end">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -77,9 +74,16 @@
                 <tr>
                     <td>
                         <div class="fw-semibold small">{{ $item->kode_kuitansi }}</div>
-                        @if($item->qr_hash)
-                            <small class="text-muted font-monospace" title="{{ $item->qr_hash }}">QR: {{ Str::limit($item->qr_hash, 12) }}</small>
-                        @endif
+                        <div class="d-flex gap-1 mt-1">
+                            <a href="{{ route('wali.tagihan', $item->magic_token) }}" target="_blank" class="badge text-bg-light border text-primary text-decoration-none" title="Buka Portal Wali (Magic Link)">
+                                <i class="bi bi-link-45deg"></i> Portal Wali
+                            </a>
+                            @if($item->qr_hash && $item->status === 'lunas')
+                                <a href="{{ route('verifikasi.kuitansi', $item->qr_hash) }}" target="_blank" class="badge text-bg-light border text-success text-decoration-none" title="Cek Verifikasi QR">
+                                    <i class="bi bi-qr-code-scan"></i> QR
+                                </a>
+                            @endif
+                        </div>
                     </td>
                     <td>
                         <div class="fw-semibold">{{ $item->santri->nama_santri }}</div>
@@ -104,32 +108,38 @@
                             [$warna, $label] = $badgeMap[$item->status] ?? ['secondary', $item->status];
                         @endphp
                         <span class="badge text-bg-{{ $warna }}">{{ $label }}</span>
-                        @if($item->is_void)
-                            <span class="badge text-bg-dark">VOID</span>
-                        @endif
                         @if($item->catatan_verifikasi)
                             <div class="small text-muted mt-1">{{ Str::limit($item->catatan_verifikasi, 45) }}</div>
                         @endif
                     </td>
                     <td class="small text-muted">{{ $item->tanggal_bayar ? $item->tanggal_bayar->format('d/m/Y H:i') : '-' }}</td>
-                    @if(auth()->user()->isBendahara())
-                        <td class="text-end text-nowrap">
+                    <td class="text-end text-nowrap">
+                        @if($item->status === 'lunas' && !$item->is_void)
+                            <a href="{{ route('spp.kuitansi.pdf', $item) }}" target="_blank" class="btn btn-outline-success btn-sm" title="Cetak E-Kuitansi PDF">
+                                <i class="bi bi-file-earmark-pdf"></i> Kuitansi
+                            </a>
+                            @if(auth()->user()->isBendahara())
+                                <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalVoidSpp{{ $item->id }}" title="Batalkan Pelunasan (Void)">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Void
+                                </button>
+                            @endif
+                        @elseif(auth()->user()->isBendahara())
                             @if(in_array($item->status, ['belum_lunas', 'ditolak']) && !$item->is_void)
-                                <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalTunai{{ $item->id }}" title="Bayar Tunai">
+                                <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalTunai{{ $item->id }}">
                                     <i class="bi bi-cash-coin"></i> Tunai
                                 </button>
-                                <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalBukti{{ $item->id }}" title="Unggah Bukti Transfer/QRIS">
+                                <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalBukti{{ $item->id }}">
                                     <i class="bi bi-upload"></i> Bukti
                                 </button>
                             @elseif($item->status === 'menunggu_verifikasi' && !$item->is_void)
                                 <button class="btn btn-warning btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalVerif{{ $item->id }}">
                                     <i class="bi bi-shield-check"></i> Verifikasi
                                 </button>
-                            @else
-                                <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill"></i> Selesai</span>
                             @endif
-                        </td>
-                    @endif
+                        @else
+                            <span class="text-muted small">Pantau</span>
+                        @endif
+                    </td>
                 </tr>
 
                 @if(auth()->user()->isBendahara())
@@ -152,7 +162,7 @@
                                         <label class="form-label small fw-semibold">Catatan (Opsional)</label>
                                         <input type="text" name="catatan_verifikasi" class="form-control" placeholder="Diterima tunai di kantor bendahara">
                                     </div>
-                                    <small class="text-muted"><i class="bi bi-info-circle"></i> Pelunasan ini otomatis mencatat Kas Masuk (KM-01) pada Buku Kas Umum.</small>
+                                    <small class="text-muted"><i class="bi bi-info-circle"></i> Pelunasan otomatis masuk Kas (KM-01) & menerbitkan QR Code SHA-256.</small>
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
@@ -221,7 +231,7 @@
                                     </div>
                                     <div class="col-md-6">
                                         <div class="alert alert-warning small">
-                                            Cocokkan nominal <strong>Rp {{ number_format($item->nominal, 0, ',', '.') }}</strong> dan waktu transfer pada mutasi resmi <strong>Rekening 0111241767 / Settlement QRIS</strong> sebelum menyetujui.
+                                            Cocokkan nominal <strong>Rp {{ number_format($item->nominal, 0, ',', '.') }}</strong> pada mutasi resmi <strong>Rekening 0111241767 / Settlement QRIS</strong> sebelum menyetujui.
                                         </div>
                                         <div class="mb-3">
                                             <label class="form-label small fw-semibold">Keputusan Verifikasi</label>
@@ -232,7 +242,7 @@
                                         </div>
                                         <div class="mb-3">
                                             <label class="form-label small fw-semibold">Catatan Verifikasi (Wajib diisi jika ditolak)</label>
-                                            <textarea name="catatan_verifikasi" class="form-control" rows="3" placeholder="Contoh: Mutasi masuk sesuai / Nominal tidak ditemukan di mutasi"></textarea>
+                                            <textarea name="catatan_verifikasi" class="form-control" rows="3" placeholder="Contoh: Mutasi masuk sesuai / Nominal tidak ditemukan"></textarea>
                                         </div>
                                     </div>
                                 </div>
@@ -244,10 +254,42 @@
                         </div>
                     </div>
                     @endif
+
+                    {{-- Modal Void Pelunasan SPP (No Hard Delete) --}}
+                    @if($item->status === 'lunas' && !$item->is_void)
+                    <div class="modal fade" id="modalVoidSpp{{ $item->id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <form action="{{ route('spp.void', $item) }}" method="POST" class="modal-content">
+                                @csrf
+                                <div class="modal-header bg-danger text-white">
+                                    <h6 class="modal-title fw-bold"><i class="bi bi-exclamation-triangle me-1"></i> Void Pelunasan SPP</h6>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="alert alert-warning small">
+                                        <strong>Perhatian Audit (No Hard Delete):</strong><br>
+                                        1. Entri Kas Masuk SPP di Buku Kas Umum otomatis ditandai <strong>VOID</strong>.<br>
+                                        2. Kode QR Kuitansi lama langsung <strong>dihanguskan</strong>.<br>
+                                        3. Tagihan kembali ke status <strong>Belum Lunas</strong> dan terekam di <code>audit_logs</code>.
+                                    </div>
+                                    <p class="small mb-2">Tagihan: <strong>{{ $item->kode_kuitansi }}</strong> — {{ $item->santri->nama_santri }} (Rp {{ number_format($item->nominal, 0, ',', '.') }})</p>
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-semibold">Alasan Pembatalan (Wajib untuk Audit Pengasuh) <span class="text-danger">*</span></label>
+                                        <textarea name="void_reason" class="form-control" rows="3" placeholder="Contoh: Salah pilih nama santri saat pelunasan tunai" required></textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
+                                    <button type="submit" class="btn btn-danger btn-sm">Konfirmasi Void Pelunasan</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    @endif
                 @endif
                 @empty
                 <tr>
-                    <td colspan="{{ auth()->user()->isBendahara() ? 7 : 6 }}" class="text-center text-muted py-4">
+                    <td colspan="7" class="text-center text-muted py-4">
                         Belum ada tagihan SPP untuk periode <strong>{{ $daftarBulan[$bulan] }} {{ $tahun }}</strong>.
                         @if(auth()->user()->isBendahara())
                             Klik tombol <strong>Generate Tagihan Bulanan</strong> di kanan atas.
