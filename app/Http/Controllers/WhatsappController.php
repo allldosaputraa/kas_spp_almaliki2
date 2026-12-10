@@ -6,6 +6,7 @@ use App\Jobs\SendWhatsappJob;
 use App\Models\KasOperasional;
 use App\Models\LogWhatsapp;
 use App\Models\PembayaranSpp;
+use App\Models\Santri;
 use App\Models\User;
 use App\Services\WhatsappService;
 use Illuminate\Http\Request;
@@ -39,14 +40,18 @@ class WhatsappController extends Controller
 
         $statistik = [
             'terkirim' => LogWhatsapp::where('arah_pesan', 'outbound')->where('status_kirim', 'terkirim')->count(),
+            'pending' => LogWhatsapp::where('arah_pesan', 'outbound')->where('status_kirim', 'pending')->count(),
             'gagal' => LogWhatsapp::where('arah_pesan', 'outbound')->where('status_kirim', 'gagal')->count(),
             'inbound' => LogWhatsapp::where('arah_pesan', 'inbound')->count(),
             'is_simulation' => (bool) config('services.fonnte.simulation', true),
+            'has_token' => filled(config('services.fonnte.token')),
         ];
 
         $pengasuhList = User::where('role', 'pengasuh')->get();
+        $contohWaWali = Santri::where('status_santri', 'aktif')->whereNotNull('no_wa_wali')->value('no_wa_wali')
+            ?: ($pengasuhList->first()->no_wa ?? '6281200000001');
 
-        return view('whatsapp.index', compact('logs', 'statistik', 'pengasuhList'));
+        return view('whatsapp.index', compact('logs', 'statistik', 'pengasuhList', 'contohWaWali'));
     }
 
     /**
@@ -138,7 +143,7 @@ class WhatsappController extends Controller
     }
 
     /**
-     * Simulator Pengujian Webhook Lokal dari dalam Dashboard (untuk demo sidang tanpa kuota).
+     * Simulator Pengujian Webhook Lokal dari dalam Dashboard.
      */
     public function simulasiWebhook(Request $request, WhatsappService $whatsappService)
     {

@@ -1,137 +1,142 @@
 @extends('layouts.app')
 
-@section('title', 'Audit & Rekonsiliasi Kas')
-@section('page_title', 'Audit Kas Permanen & Rekonsiliasi Tutup Buku')
+@section('title', 'Audit & Rekonsiliasi')
+@section('page_title', 'Rekonsiliasi Tutup Buku & Audit Kas Permanen')
+@section('page_subtitle', 'Pencocokan saldo sistem vs. kas fisik/bank/QRIS serta jejak audit immutable')
 
 @section('content')
-{{-- Ringkasan Posisi Kas untuk Audit --}}
+{{-- =====================================================================
+     BAGIAN 1: REKONSILIASI TUTUP BUKU (GRID 5:7)
+     ===================================================================== --}}
 <div class="row g-3 mb-4">
-    <div class="col-12 col-md-4">
-        <div class="card p-3 border-start border-4 border-primary">
-            <div class="text-muted small">Saldo Sistem (Buku Kas Umum Aktif)</div>
-            <h4 class="fw-bold text-primary mb-0 mt-1">Rp {{ number_format($saldoSistem, 0, ',', '.') }}</h4>
-            <small class="text-muted">Masuk: Rp {{ number_format($totalKasMasuk, 0, ',', '.') }} • Keluar: Rp {{ number_format($totalKasKeluar, 0, ',', '.') }}</small>
-        </div>
-    </div>
-    <div class="col-12 col-md-4">
-        <div class="card p-3 border-start border-4 border-dark">
-            <div class="text-muted small">Transaksi Berstatus VOID</div>
-            <h4 class="fw-bold text-dark mb-0 mt-1">{{ $jumlahTransaksiVoid }} Transaksi</h4>
-            <small class="text-muted">Riwayat tersimpan permanen (No Hard Delete)</small>
-        </div>
-    </div>
-    <div class="col-12 col-md-4">
-        <div class="card p-3 border-start border-4 border-success">
-            <div class="text-muted small">Berita Acara Rekonsiliasi</div>
-            <h4 class="fw-bold text-success mb-0 mt-1">{{ $riwayatRekonsiliasi->count() }} Catatan</h4>
-            <small class="text-muted">Disahkan oleh Pengasuh / Auditor Internal</small>
-        </div>
-    </div>
-</div>
-
-{{-- Panel Rekonsiliasi Tutup Buku --}}
-<div class="row g-3 mb-4">
-    @if(auth()->user()->isPengasuh())
+    {{-- Kiri: Form Pengesahan Tutup Buku (Pengasuh) / Ringkasan Saldo Sistem --}}
     <div class="col-12 col-lg-5">
-        <div class="card p-3 p-md-4 h-100">
-            <h6 class="fw-bold text-primary mb-1"><i class="bi bi-clipboard-check me-1"></i> Form Rekonsiliasi Tutup Buku (Pengasuh)</h6>
-            <p class="small text-muted mb-3">Cocokkan <strong>Saldo Sistem</strong> dengan total uang aktual di brankas, mutasi Rekening 0111241767, dan settlement QRIS.</p>
+        <div class="ft-card h-100">
+            <div class="ft-card-header">
+                <div>
+                    <h2 class="ft-section-title">Rekonsiliasi Tutup Buku</h2>
+                    <div class="text-ft-secondary" style="font-size:0.76rem;">Bandingkan saldo sistem terhadap uang fisik &amp; bank</div>
+                </div>
+                <span class="badge-ft badge-ft-neutral"><i class="bi bi-lock-fill"></i> Pengasuh</span>
+            </div>
 
-            <form action="{{ route('audit.rekonsiliasi.store') }}" method="POST">
-                @csrf
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Label Periode Tutup Buku</label>
-                    <input type="text" name="periode_label" class="form-control form-control-sm" value="Tutup Buku {{ date('F Y') }}" required>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">1. Uang Fisik Brankas / Cash Opname (Rp)</label>
-                    <input type="number" name="uang_fisik_brankas" id="inBrankas" class="form-control form-control-sm calc-rekon" value="0" min="0" required>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">2. Saldo Mutasi Rekening 0111241767 (Rp)</label>
-                    <input type="number" name="saldo_rekening_bank" id="inBank" class="form-control form-control-sm calc-rekon" value="0" min="0" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">3. Saldo Settlement QRIS Yayasan (Rp)</label>
-                    <input type="number" name="saldo_settlement_qris" id="inQris" class="form-control form-control-sm calc-rekon" value="0" min="0" required>
-                </div>
-
-                <div class="alert alert-light border small mb-3" id="boxPreviewRekon">
-                    <div class="d-flex justify-content-between">
-                        <span>Total Saldo Aktual:</span>
-                        <strong id="txtAktual">Rp 0</strong>
+            <div class="ft-card-body">
+                {{-- Box Saldo Sistem --}}
+                <div class="p-3 rounded-3 mb-3" style="background:#F8FAFC;border:1px solid #E2E8F0;">
+                    <div class="text-ft-secondary" style="font-size:0.76rem;">Saldo Kas Tercatat di Sistem Saat Ini</div>
+                    <div class="fw-bold nominal mt-1" style="font-size:1.5rem;color:#047857;">
+                        Rp {{ number_format($saldoSistem, 0, ',', '.') }}
                     </div>
-                    <div class="d-flex justify-content-between">
-                        <span>Saldo Sistem:</span>
-                        <strong>Rp {{ number_format($saldoSistem, 0, ',', '.') }}</strong>
-                    </div>
-                    <hr class="my-1">
-                    <div class="d-flex justify-content-between">
-                        <span>Selisih (Variance):</span>
-                        <strong id="txtSelisih" class="text-danger">Rp {{ number_format($saldoSistem, 0, ',', '.') }}</strong>
+                    <div class="d-flex justify-content-between text-ft-muted mt-2 pt-2 border-top" style="font-size:0.74rem;border-color:#E2E8F0 !important;">
+                        <span class="nominal">Masuk: Rp {{ number_format($totalMasuk, 0, ',', '.') }}</span>
+                        <span class="nominal">Keluar: Rp {{ number_format($totalKeluar, 0, ',', '.') }}</span>
                     </div>
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Catatan Auditor / Pengasuh</label>
-                    <textarea name="catatan_auditor" class="form-control form-control-sm" rows="2" placeholder="Contoh: Saldo kas brankas dan rekening telah diperiksa dan sesuai."></textarea>
-                </div>
+                @if(auth()->user()->isPengasuh())
+                    <form action="{{ route('audit.rekonsiliasi.store') }}" method="POST" onsubmit="return confirm('Sahkan dan kunci Berita Acara Rekonsiliasi Tutup Buku ini secara permanen?')">
+                        @csrf
+                        <div class="mb-3">
+                            <label class="form-label">Nama Periode Tutup Buku</label>
+                            <input type="text" name="periode" class="form-control form-control-sm" value="Tutup Buku {{ now()->translatedFormat('F Y') }}" required>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-12">
+                                <label class="form-label">Uang Fisik di Brankas (Rp)</label>
+                                <input type="number" name="uang_fisik" id="inpFisik" class="form-control form-control-sm nominal" min="0" value="0" required oninput="hitungSelisihRekon()">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Saldo Rek. 0111241767 (Rp)</label>
+                                <input type="number" name="saldo_bank" id="inpBank" class="form-control form-control-sm nominal" min="0" value="0" required oninput="hitungSelisihRekon()">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Settlement QRIS (Rp)</label>
+                                <input type="number" name="saldo_qris" id="inpQris" class="form-control form-control-sm nominal" min="0" value="0" required oninput="hitungSelisihRekon()">
+                            </div>
+                        </div>
 
-                <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
-                    <i class="bi bi-check2-circle me-1"></i> Sahkan & Simpan Berita Acara Rekonsiliasi
-                </button>
-            </form>
+                        {{-- Kalkulator Selisih Live --}}
+                        <div class="p-3 rounded-3 mb-3" id="boxSelisihRekon" style="background:#F8FAFC;border:1px solid #E2E8F0;">
+                            <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:0.78rem;">
+                                <span class="text-ft-secondary">Total Saldo Aktual</span>
+                                <strong class="nominal" id="txtTotalAktual">Rp 0</strong>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center" style="font-size:0.82rem;">
+                                <span class="text-ft-secondary">Selisih (Variance)</span>
+                                <strong class="nominal" id="txtSelisih">Rp {{ number_format(0 - $saldoSistem, 0, ',', '.') }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Catatan Pengesahan <span class="text-ft-muted">(opsional)</span></label>
+                            <textarea name="catatan" class="form-control form-control-sm" rows="2" placeholder="Contoh: Saldo brankas & mutasi rekening telah dicocokkan."></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-ft-primary w-100 fw-semibold">
+                            <i class="bi bi-lock-fill me-1"></i> Sahkan &amp; Kunci Tutup Buku
+                        </button>
+                    </form>
+                @else
+                    <div class="alert alert-warning mb-0" style="font-size:0.8rem;">
+                        <i class="bi bi-shield-lock me-1"></i>
+                        <strong>Pemisahan Wewenang (Segregation of Duties):</strong> Formulir pengesahan &amp; penguncian rekonsiliasi tutup buku hanya dapat dieksekusi oleh akun <strong>Pengasuh</strong>.
+                    </div>
+                @endif
+            </div>
         </div>
     </div>
-    @endif
 
-    <div class="col-12 {{ auth()->user()->isPengasuh() ? 'col-lg-7' : '' }}">
-        <div class="card p-3 p-md-4 h-100">
-            <h6 class="fw-bold mb-3"><i class="bi bi-journal-check me-1 text-success"></i> Riwayat Berita Acara Rekonsiliasi Kas</h6>
-            <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle">
-                    <thead class="table-light">
+    {{-- Kanan: Riwayat Periode Terkunci (Berita Acara Rekonsiliasi) --}}
+    <div class="col-12 col-lg-7">
+        <div class="ft-card h-100 d-flex flex-column">
+            <div class="ft-card-header">
+                <div>
+                    <h2 class="ft-section-title">Riwayat Periode Terkunci</h2>
+                    <div class="text-ft-secondary" style="font-size:0.76rem;">Arsip berita acara rekonsiliasi tutup buku yang telah disahkan</div>
+                </div>
+                <span class="badge-ft badge-ft-neutral">{{ $riwayatRekonsiliasi->count() }} Periode</span>
+            </div>
+
+            <div class="table-responsive flex-grow-1">
+                <table class="table-ft">
+                    <thead>
                         <tr>
-                            <th>Waktu & Periode</th>
-                            <th>Saldo Sistem</th>
-                            <th>Saldo Aktual</th>
-                            <th>Selisih</th>
+                            <th>Periode &amp; Waktu</th>
+                            <th>Pengesah</th>
+                            <th class="text-end">Saldo Sistem</th>
+                            <th class="text-end">Selisih</th>
                             <th>Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($riwayatRekonsiliasi as $rekon)
-                            @php $nb = $rekon->nilai_baru ?? []; @endphp
+                            @php
+                                $val = is_array($rekon->nilai_baru) ? $rekon->nilai_baru : [];
+                                $selisih = (int) ($val['selisih_variance'] ?? 0);
+                                $sSistem = (int) ($val['saldo_sistem'] ?? 0);
+                            @endphp
                             <tr>
                                 <td>
-                                    <div class="fw-semibold small">{{ $nb['periode'] ?? '-' }}</div>
-                                    <small class="text-muted">{{ $rekon->created_at?->format('d/m/Y H:i') }} • {{ $rekon->user->name ?? '-' }}</small>
+                                    <div class="fw-semibold">{{ $val['periode'] ?? 'Tutup Buku' }}</div>
+                                    <div class="text-ft-muted nominal" style="font-size:0.74rem;">{{ $rekon->created_at->format('d/m/Y H:i') }} WIB</div>
                                 </td>
-                                <td class="small">Rp {{ number_format($nb['saldo_sistem'] ?? 0, 0, ',', '.') }}</td>
-                                <td class="small">
-                                    Rp {{ number_format($nb['total_saldo_aktual'] ?? 0, 0, ',', '.') }}
-                                    <div class="text-muted" style="font-size:0.72rem;">
-                                        Tunai: {{ number_format($nb['uang_fisik_brankas'] ?? 0, 0, ',', '.') }} |
-                                        Bank: {{ number_format($nb['saldo_rekening_bank_0111241767'] ?? 0, 0, ',', '.') }} |
-                                        QRIS: {{ number_format($nb['saldo_settlement_qris'] ?? 0, 0, ',', '.') }}
-                                    </div>
-                                </td>
-                                <td class="small fw-bold {{ ($nb['selisih_variance'] ?? 0) == 0 ? 'text-success' : 'text-danger' }}">
-                                    Rp {{ number_format($nb['selisih_variance'] ?? 0, 0, ',', '.') }}
+                                <td class="text-ft-secondary" style="font-size:0.82rem;">{{ $rekon->user->name ?? 'Pengasuh' }}</td>
+                                <td class="text-end nominal">Rp {{ number_format($sSistem, 0, ',', '.') }}</td>
+                                <td class="text-end fw-semibold nominal" style="color:{{ $selisih === 0 ? '#047857' : '#B91C1C' }};">
+                                    Rp {{ number_format($selisih, 0, ',', '.') }}
                                 </td>
                                 <td>
-                                    <span class="badge {{ ($nb['selisih_variance'] ?? 0) == 0 ? 'text-bg-success' : 'text-bg-danger' }}">
-                                        {{ ($nb['selisih_variance'] ?? 0) == 0 ? 'AKURAT' : 'SELISIH' }}
+                                    <span class="badge-ft {{ $selisih === 0 ? 'badge-ft-neutral' : 'badge-ft-warning' }}">
+                                        <i class="bi bi-lock-fill"></i> {{ $selisih === 0 ? 'Terkunci' : 'Selisih' }}
                                     </span>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-4 small">
-                                    Belum ada berita acara rekonsiliasi tutup buku.
-                                    @if(!auth()->user()->isPengasuh())
-                                        Pengesahan rekonsiliasi hanya dapat dilakukan melalui akun <strong>Pengasuh</strong>.
-                                    @endif
+                                <td colspan="5" class="text-center py-5 text-ft-secondary">
+                                    <i class="bi bi-clipboard-check fs-3 d-block mb-2 text-ft-muted"></i>
+                                    <div class="fw-medium text-dark mb-1">Belum ada periode tutup buku</div>
+                                    <div style="font-size:0.78rem;">Berita acara rekonsiliasi yang disahkan Pengasuh akan tampil terkunci di sini.</div>
                                 </td>
                             </tr>
                         @endforelse
@@ -142,129 +147,141 @@
     </div>
 </div>
 
-{{-- Tabel Immutable Audit Trail --}}
-<div class="card p-3 p-md-4">
-    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+{{-- =====================================================================
+     BAGIAN 2: TIMELINE AUDIT KAS PERMANEN (IMMUTABLE AUDIT TRAIL)
+     ===================================================================== --}}
+<div class="ft-card">
+    <div class="ft-card-header">
         <div>
-            <h6 class="fw-bold mb-0"><i class="bi bi-shield-lock me-1 text-success"></i> Jejak Audit Permanen (Immutable Audit Trail)</h6>
-            <small class="text-muted">Seluruh rekaman bersifat append-only (tidak dapat diubah maupun dihapus oleh peran mana pun).</small>
+            <h2 class="ft-section-title">Audit Kas Permanen (Immutable Log)</h2>
+            <div class="text-ft-secondary" style="font-size:0.76rem;">Catatan riwayat setiap aksi sistem yang tidak dapat diubah maupun dihapus</div>
         </div>
         <form method="GET" action="{{ route('audit.index') }}" class="d-flex flex-wrap gap-2">
-            <select name="nama_tabel" class="form-select form-select-sm" style="width:160px;">
-                <option value="">Semua Tabel</option>
-                <option value="pembayaran_spp" {{ request('nama_tabel') === 'pembayaran_spp' ? 'selected' : '' }}>pembayaran_spp</option>
-                <option value="kas_operasional" {{ request('nama_tabel') === 'kas_operasional' ? 'selected' : '' }}>kas_operasional</option>
-            </select>
             <select name="aksi" class="form-select form-select-sm" style="width:180px;">
-                <option value="">Semua Aksi</option>
-                @foreach($daftarAksi as $aksiOpt)
-                    <option value="{{ $aksiOpt }}" {{ request('aksi') === $aksiOpt ? 'selected' : '' }}>{{ $aksiOpt }}</option>
+                <option value="">Semua Jenis Aksi</option>
+                @foreach($aksiList as $ak)
+                    <option value="{{ $ak }}" {{ request('aksi') === $ak ? 'selected' : '' }}>{{ $ak }}</option>
                 @endforeach
             </select>
-            <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm" placeholder="Cari alasan/aktor..." style="width:170px;">
-            <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-funnel"></i> Filter</button>
+            <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm" placeholder="Cari alasan / tabel..." style="width:180px;">
+            <button type="submit" class="btn btn-ft-secondary btn-sm"><i class="bi bi-funnel"></i> Filter</button>
         </form>
     </div>
 
-    <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle">
-            <thead class="table-light">
-                <tr>
-                    <th>Waktu</th>
-                    <th>Aktor & IP</th>
-                    <th>Aksi & Target</th>
-                    <th>Keterangan / Alasan</th>
-                    <th>Perubahan Data</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($auditLogs as $log)
-                <tr>
-                    <td class="text-nowrap small">{{ $log->created_at?->format('d/m/Y H:i:s') }}</td>
-                    <td class="small">
-                        <div class="fw-semibold">{{ $log->user->name ?? 'Publik / Wali Santri' }}</div>
-                        <small class="text-muted font-monospace">{{ $log->ip_address ?? '-' }}</small>
-                    </td>
-                    <td class="text-nowrap">
-                        @php
-                            $aksiWarna = str_contains($log->aksi, 'VOID') || str_contains($log->aksi, 'REJECT')
-                                ? 'danger'
-                                : (str_contains($log->aksi, 'REKONSILIASI') ? 'primary' : 'success');
-                        @endphp
-                        <span class="badge text-bg-{{ $aksiWarna }}">{{ $log->aksi }}</span>
-                        <div class="small text-muted font-monospace">{{ $log->nama_tabel }} #{{ $log->record_id }}</div>
-                    </td>
-                    <td class="small">{{ $log->alasan ?? '-' }}</td>
-                    <td class="small">
-                        @if($log->nilai_lama || $log->nilai_baru)
-                            <button class="btn btn-outline-secondary btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#modalLog{{ $log->id }}">
-                                Detail JSON
-                            </button>
-
-                            <div class="modal fade" id="modalLog{{ $log->id }}" tabindex="-1">
-                                <div class="modal-dialog modal-lg">
-                                    <div class="modal-content">
-                                        <div class="modal-header">
-                                            <h6 class="modal-title fw-bold">Detail Audit #{{ $log->id }} — {{ $log->aksi }}</h6>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body row g-3">
-                                            <div class="col-md-6">
-                                                <div class="small fw-bold text-muted mb-1">Nilai Lama (Before)</div>
-                                                <pre class="bg-light p-2 rounded border small mb-0">{{ json_encode($log->nilai_lama, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="small fw-bold text-muted mb-1">Nilai Baru (After)</div>
-                                                <pre class="bg-light p-2 rounded border small mb-0">{{ json_encode($log->nilai_baru, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                                            </div>
-                                        </div>
-                                    </div>
+    <div class="ft-card-body">
+        @if($logs->isEmpty())
+            <div class="text-center py-4 text-ft-secondary">
+                <i class="bi bi-shield-check fs-3 d-block mb-2 text-ft-muted"></i>
+                Belum ada catatan log audit.
+            </div>
+        @else
+            <div class="ft-timeline">
+                @foreach($logs as $log)
+                    @php
+                        $aksiUpper = strtoupper($log->aksi);
+                        $aksiBadge = match(true) {
+                            str_contains($aksiUpper, 'VOID') || str_contains($aksiUpper, 'REJECT') => 'badge-ft-danger',
+                            str_contains($aksiUpper, 'REKONSILIASI') => 'badge-ft-neutral',
+                            str_contains($aksiUpper, 'VERIFY') || str_contains($aksiUpper, 'BAYAR') || str_contains($aksiUpper, 'SYNC') => 'badge-ft-success',
+                            default => 'badge-ft-info',
+                        };
+                    @endphp
+                    <div class="ft-timeline-item">
+                        <span class="ft-timeline-dot"></span>
+                        <div class="p-3 rounded-3" style="background:#FFFFFF;border:1px solid #F1F5F9;">
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-1">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="badge-ft {{ $aksiBadge }}">{{ $log->aksi }}</span>
+                                    <span class="font-monospace text-ft-secondary" style="font-size:0.75rem;">
+                                        {{ $log->nama_tabel }}#{{ $log->record_id }}
+                                    </span>
+                                    <span class="text-ft-muted" style="font-size:0.75rem;">
+                                        oleh <strong class="text-dark">{{ $log->user->name ?? 'Sistem' }}</strong>
+                                    </span>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="text-ft-muted nominal" style="font-size:0.74rem;">
+                                        {{ $log->created_at->format('d/m/Y H:i:s') }} WIB
+                                    </span>
+                                    <button type="button" class="btn btn-ft-secondary btn-sm py-0 px-2" style="font-size:0.74rem;" data-bs-toggle="modal" data-bs-target="#modalAudit{{ $log->id }}">
+                                        Diff JSON
+                                    </button>
                                 </div>
                             </div>
-                        @else
-                            <span class="text-muted">-</span>
-                        @endif
-                    </td>
-                </tr>
-                @empty
-                <tr><td colspan="5" class="text-center text-muted py-4">Belum ada rekaman jejak audit.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
+                            <div class="text-ft-secondary" style="font-size:0.82rem;">
+                                {{ $log->alasan ?: 'Aktivitas tercatat otomatis oleh sistem.' }}
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 
-    <div class="mt-3">{{ $auditLogs->links() }}</div>
+    @if($logs->hasPages())
+        <div class="px-4 py-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2" style="border-color:#F1F5F9 !important;">
+            <div class="text-ft-secondary" style="font-size:0.78rem;">
+                Menampilkan {{ $logs->firstItem() }}–{{ $logs->lastItem() }} dari {{ $logs->total() }} entri audit
+            </div>
+            <div>{{ $logs->links() }}</div>
+        </div>
+    @endif
 </div>
+
+{{-- Modal Detail Sebelum & Sesudah (Di Luar Timeline) --}}
+@foreach($logs as $log)
+<div class="modal fade" id="modalAudit{{ $log->id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <div class="text-ft-muted font-monospace" style="font-size:0.74rem;">{{ $log->nama_tabel }}#{{ $log->record_id }} &middot; IP {{ $log->ip_address ?? '-' }}</div>
+                    <h6 class="modal-title fw-semibold">Detail Audit #{{ $log->id }} — {{ $log->aksi }}</h6>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="form-label fw-semibold">Nilai Sebelum (Old Value)</div>
+                        <pre class="p-3 rounded-3 mb-0 font-monospace" style="background:#F8FAFC;border:1px solid #E2E8F0;font-size:0.76rem;white-space:pre-wrap;">{{ $log->nilai_lama ? json_encode($log->nilai_lama, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '— (Record baru)' }}</pre>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-label fw-semibold">Nilai Sesudah (New Value)</div>
+                        <pre class="p-3 rounded-3 mb-0 font-monospace" style="background:#ECFDF5;border:1px solid #A7F3D0;font-size:0.76rem;white-space:pre-wrap;color:#065F46;">{{ $log->nilai_baru ? json_encode($log->nilai_baru, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '—' }}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endforeach
 @endsection
 
 @push('scripts')
-@if(auth()->user()->isPengasuh())
 <script>
-    (function () {
+    function hitungSelisihRekon() {
         const saldoSistem = {{ (int) $saldoSistem }};
-        const inputs = document.querySelectorAll('.calc-rekon');
-        const txtAktual = document.getElementById('txtAktual');
-        const txtSelisih = document.getElementById('txtSelisih');
+        const fisik = parseInt(document.getElementById('inpFisik')?.value || 0, 10) || 0;
+        const bank = parseInt(document.getElementById('inpBank')?.value || 0, 10) || 0;
+        const qris = parseInt(document.getElementById('inpQris')?.value || 0, 10) || 0;
+        const total = fisik + bank + qris;
+        const selisih = total - saldoSistem;
 
-        function formatRp(n) {
-            return 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
+        const fmt = (n) => (n < 0 ? '-Rp ' : 'Rp ') + new Intl.NumberFormat('id-ID').format(Math.abs(n));
+        const elTotal = document.getElementById('txtTotalAktual');
+        const elSelisih = document.getElementById('txtSelisih');
+        const box = document.getElementById('boxSelisihRekon');
+
+        if (elTotal) elTotal.textContent = fmt(total);
+        if (elSelisih) {
+            elSelisih.textContent = selisih === 0 ? 'Rp 0 (COCOK)' : fmt(selisih);
+            elSelisih.style.color = selisih === 0 ? '#047857' : '#B91C1C';
         }
-
-        function hitung() {
-            const brankas = parseInt(document.getElementById('inBrankas').value || 0, 10);
-            const bank = parseInt(document.getElementById('inBank').value || 0, 10);
-            const qris = parseInt(document.getElementById('inQris').value || 0, 10);
-            const aktual = brankas + bank + qris;
-            const selisih = Math.abs(saldoSistem - aktual);
-
-            txtAktual.textContent = formatRp(aktual);
-            txtSelisih.textContent = formatRp(selisih);
-            txtSelisih.className = selisih === 0 ? 'text-success' : 'text-danger';
+        if (box) {
+            box.style.background = selisih === 0 ? '#ECFDF5' : '#FEF2F2';
+            box.style.borderColor = selisih === 0 ? '#A7F3D0' : '#FECACA';
         }
-
-        inputs.forEach(el => el.addEventListener('input', hitung));
-        hitung();
-    })();
+    }
 </script>
-@endif
-@endpush    
+@endpush

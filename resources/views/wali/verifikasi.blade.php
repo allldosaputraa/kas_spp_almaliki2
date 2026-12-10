@@ -1,62 +1,136 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifikasi Keaslian E-Kuitansi — PP Al-Maliki 2</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <style>
-        body { min-height: 100vh; background-color: #f1f5f3; display: flex; align-items: center; justify-content: center; padding: 20px; }
-        .verify-card { max-width: 560px; width: 100%; border: none; border-radius: 16px; }
-    </style>
-</head>
-<body>
-    <div class="card verify-card shadow">
-        <div class="card-body p-4 p-md-5">
-            <div class="text-center mb-4">
-                <div class="small text-muted fw-semibold text-uppercase">Sistem Verifikasi E-Kuitansi Resmi</div>
-                <h5 class="fw-bold mb-0">Pondok Pesantren Al-Maliki 2 Bahrul Ulum</h5>
-                <small class="text-muted">Single Source of Truth — Database Server Pondok</small>
+@extends('layouts.portal')
+
+@section('title', 'Verifikasi Keaslian E-Kuitansi')
+@section('portal_subtitle', 'Sistem Verifikasi Kriptografi QR Hash')
+
+@php
+    $record = $spp ?? $tagihan ?? null;
+    $hashDiperiksa = $qrHash ?? ($qr_hash ?? request()->route('qr_hash'));
+    $isSah = isset($isValid)
+        ? (bool) $isValid
+        : ($record && $record->status === 'lunas' && !$record->is_void);
+    $bulanMap = $daftarBulan ?? \App\Http\Controllers\PembayaranSppController::$daftarBulan;
+@endphp
+
+@section('portal_badge')
+    @if($isSah)
+        <span class="badge-ft badge-ft-success">
+            <i class="bi bi-patch-check-fill"></i> Asli &amp; Sah
+        </span>
+    @else
+        <span class="badge-ft badge-ft-danger">
+            <i class="bi bi-x-octagon-fill"></i> Tidak Valid
+        </span>
+    @endif
+@endsection
+
+@section('content')
+<div class="ft-receipt-card">
+    @if($isSah && $record)
+        {{-- HEADER VERIFIKASI SAH --}}
+        <div class="p-4 text-center border-bottom" style="background:#ECFDF5;border-color:#A7F3D0 !important;">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-white mb-2" style="width:52px;height:52px;border:1px solid #A7F3D0;">
+                <i class="bi bi-patch-check-fill" style="font-size:1.6rem;color:#059669;"></i>
+            </div>
+            <h1 class="h6 fw-bold mb-1" style="color:#047857;letter-spacing:-0.015em;">E-KUITANSI ASLI &amp; SAH (LUNAS)</h1>
+            <p class="mb-3" style="font-size:0.78rem;color:#065F46;">
+                Dokumen ini tercatat resmi di server Pondok Pesantren Al-Maliki 2 Bahrul Ulum Jombang dan belum pernah dibatalkan.
+            </p>
+            <div class="fw-bold nominal" style="font-size:1.85rem;letter-spacing:-0.03em;color:#047857;">
+                Rp {{ number_format($record->nominal, 0, ',', '.') }}
+            </div>
+        </div>
+
+        {{-- RINCIAN DOKUMEN TERVERIFIKASI --}}
+        <div class="px-4 py-3 border-bottom" style="border-color:#F1F5F9 !important;">
+            <div class="ft-receipt-row">
+                <span class="ft-receipt-label">Nomor Referensi</span>
+                <span class="ft-receipt-value font-monospace fw-semibold">{{ $record->kode_kuitansi }}</span>
+            </div>
+            <div class="ft-receipt-row">
+                <span class="ft-receipt-label">Nama Santri</span>
+                <span class="ft-receipt-value fw-semibold">{{ $record->santri->nama_santri ?? '-' }}</span>
+            </div>
+            <div class="ft-receipt-row">
+                <span class="ft-receipt-label">NIS / Kamar</span>
+                <span class="ft-receipt-value">
+                    <span class="font-monospace">{{ $record->santri->nis ?? '-' }}</span> &middot; {{ $record->santri->kamar_asrama ?? '-' }}
+                </span>
+            </div>
+            <div class="ft-receipt-row">
+                <span class="ft-receipt-label">Periode SPP</span>
+                <span class="ft-receipt-value">{{ $bulanMap[$record->bulan] ?? $record->bulan }} {{ $record->tahun }}</span>
+            </div>
+            <div class="ft-receipt-row">
+                <span class="ft-receipt-label">Jalur Pembayaran</span>
+                <span class="ft-receipt-value">
+                    <span class="badge-ft badge-ft-info text-uppercase">{{ $record->metode_bayar ?? '-' }}</span>
+                </span>
+            </div>
+            <div class="ft-receipt-row">
+                <span class="ft-receipt-label">Waktu Pelunasan</span>
+                <span class="ft-receipt-value nominal">{{ $record->tanggal_bayar?->format('d/m/Y H:i') ?? '-' }} WIB</span>
+            </div>
+            <div class="ft-receipt-row">
+                <span class="ft-receipt-label">Diverifikasi Oleh</span>
+                <span class="ft-receipt-value">{{ $record->verifikator->name ?? 'Bendahara Pondok' }}</span>
+            </div>
+        </div>
+
+        {{-- KOTAK DIGITAL SIGNATURE SHA-256 & AKSI --}}
+        <div class="p-4">
+            <div class="ft-qr-box mb-3">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                    <span class="fw-semibold" style="font-size:0.78rem;color:#0F172A;">
+                        <i class="bi bi-fingerprint text-success me-1"></i>Digital Signature (SHA-256)
+                    </span>
+                    <span class="badge-ft badge-ft-success" style="font-size:0.68rem;">Cocok</span>
+                </div>
+                <div class="font-monospace text-ft-secondary text-break" style="font-size:0.72rem;">
+                    {{ $record->qr_hash }}
+                </div>
             </div>
 
-            @if($spp)
-                <div class="alert alert-success text-center py-3">
-                    <i class="bi bi-patch-check-fill fs-1 d-block mb-1"></i>
-                    <h5 class="fw-bold mb-1">E-KUITANSI ASLI & SAH (LUNAS)</h5>
-                    <small>Data di bawah ini ditarik langsung secara real-time dari basis data resmi pondok.</small>
-                </div>
-
-                <table class="table table-sm table-bordered small mb-3">
-                    <tr><th class="bg-light" style="width:40%;">Nomor Kuitansi</th><td class="fw-bold font-monospace">{{ $spp->kode_kuitansi }}</td></tr>
-                    <tr><th class="bg-light">Nama Santri</th><td class="fw-bold">{{ $spp->santri->nama_santri }}</td></tr>
-                    <tr><th class="bg-light">NIS / Kamar</th><td>{{ $spp->santri->nis }} / {{ $spp->santri->kamar_asrama }}</td></tr>
-                    <tr><th class="bg-light">Periode SPP</th><td>{{ $daftarBulan[$spp->bulan] }} {{ $spp->tahun }}</td></tr>
-                    <tr><th class="bg-light">Nominal Resmi</th><td class="fw-bold text-success fs-6">Rp {{ number_format($spp->nominal, 0, ',', '.') }}</td></tr>
-                    <tr><th class="bg-light">Metode Pembayaran</th><td class="text-uppercase fw-semibold">{{ $spp->metode_bayar }}</td></tr>
-                    <tr><th class="bg-light">Tanggal Pelunasan</th><td>{{ $spp->tanggal_bayar?->format('d/m/Y H:i') }} WIB</td></tr>
-                    <tr><th class="bg-light">Verifikator</th><td>{{ $spp->verifikator->name ?? 'Bendahara Pondok' }}</td></tr>
-                </table>
-
-                <div class="bg-light p-2 rounded border small text-muted text-break font-monospace">
-                    <strong>SHA-256 Digital Hash:</strong><br>{{ $spp->qr_hash }}
-                </div>
-                <p class="small text-muted mt-3 mb-0 text-center">
-                    Apabila nominal atau status pada dokumen PDF cetak berbeda dengan data server di atas, maka dokumen cetak tersebut telah mengalami manipulasi.
-                </p>
-            @else
-                <div class="alert alert-danger text-center py-4">
-                    <i class="bi bi-shield-x fs-1 d-block mb-2"></i>
-                    <h5 class="fw-bold mb-1">KUITANSI TIDAK VALID / TIDAK TERDAFTAR</h5>
-                    <p class="small mb-0">
-                        Kode verifikasi tidak ditemukan di server resmi PP Al-Maliki 2, atau pelunasan kuitansi ini telah <strong>dibatalkan (VOID)</strong> oleh bendahara.
-                    </p>
-                </div>
-                <div class="bg-light p-2 rounded border small text-muted text-break font-monospace">
-                    <strong>Hash yang Diperiksa:</strong><br>{{ $qrHash }}
+            @if($record->magic_token)
+                <div class="d-grid gap-2">
+                    <a href="{{ route('wali.kuitansi.pdf', $record->magic_token) }}" target="_blank" class="btn btn-ft-primary w-100 py-2 fw-semibold">
+                        <i class="bi bi-file-earmark-pdf me-1"></i> Unduh Salinan E-Kuitansi PDF
+                    </a>
+                    <a href="{{ route('wali.tagihan', $record->magic_token) }}" class="btn btn-ft-secondary w-100 py-2">
+                        <i class="bi bi-clock-history me-1"></i> Lihat Riwayat SPP Santri
+                    </a>
                 </div>
             @endif
         </div>
-    </div>
-</body>
-</html>
+    @else
+        {{-- HEADER VERIFIKASI GAGAL / TIDAK VALID / VOID --}}
+        <div class="p-4 text-center border-bottom" style="background:#FEE2E2;border-color:#FECACA !important;">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-white mb-2" style="width:52px;height:52px;border:1px solid #FECACA;">
+                <i class="bi bi-shield-x" style="font-size:1.6rem;color:#DC2626;"></i>
+            </div>
+            <h1 class="h6 fw-bold mb-1" style="color:#B91C1C;letter-spacing:-0.015em;">E-KUITANSI TIDAK VALID</h1>
+            <p class="mb-0" style="font-size:0.8rem;color:#991B1B;">
+                Kode verifikasi tidak ditemukan pada server resmi, telah diubah, atau pelunasan kuitansi ini telah dibatalkan (<strong>VOID</strong>).
+            </p>
+        </div>
+
+        <div class="p-4">
+            <div class="ft-qr-box mb-3">
+                <div class="fw-semibold mb-1" style="font-size:0.76rem;color:#64748B;">Hash QR yang Diperiksa</div>
+                <div class="font-monospace text-break text-danger" style="font-size:0.74rem;">
+                    {{ $hashDiperiksa ?: '—' }}
+                </div>
+            </div>
+
+            <div class="alert alert-warning mb-3" style="font-size:0.8rem;">
+                <i class="bi bi-info-circle me-1"></i>
+                Jika Anda merasa dokumen ini seharusnya sah, segera konfirmasikan nomor kuitansi kepada <strong>Bendahara PP Al-Maliki 2 Bahrul Ulum</strong>.
+            </div>
+
+            <a href="{{ route('login') }}" class="btn btn-ft-secondary w-100 py-2">
+                <i class="bi bi-house me-1"></i> Ke Halaman Utama Sistem
+            </a>
+        </div>
+    @endif
+</div>
+@endsection

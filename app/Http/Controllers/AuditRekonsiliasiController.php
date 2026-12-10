@@ -4,35 +4,31 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\KasOperasional;
-use App\Services\AuditLogService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class AuditRekonsiliasiController extends Controller
 {
     public function index(Request $request)
     {
-        // Hitung posisi saldo sistem real-time
-        $totalKasMasuk = KasOperasional::where('is_void', false)->where('jenis', 'masuk')->sum('nominal');
-        $totalKasKeluar = KasOperasional::where('is_void', false)->where('jenis', 'keluar')->sum('nominal');
-        $saldoSistem = $totalKasMasuk - $totalKasKeluar;
-        $jumlahTransaksiVoid = KasOperasional::where('is_void', true)->count();
+        $totalMasuk = (int) KasOperasional::where('is_void', false)->where('jenis', 'masuk')->sum('nominal');
+        $totalKeluar = (int) KasOperasional::where('is_void', false)->where('jenis', 'keluar')->sum('nominal');
+        $saldoSistem = $totalMasuk - $totalKeluar;
 
-        // Riwayat Berita Acara Rekonsiliasi Tutup Buku oleh Pengasuh
         $riwayatRekonsiliasi = AuditLog::with('user')
             ->where('aksi', 'REKONSILIASI_KAS')
-            ->latest('created_at')
+            ->latest()
             ->take(10)
             ->get();
 
-        // Filter Jejak Audit Permanen (audit_logs)
-        $query = AuditLog::with('user')->latest('created_at')->latest('id');
-
-        if ($request->filled('nama_tabel')) {
-            $query->where('nama_tabel', $request->nama_tabel);
-        }
+        $query = AuditLog::with('user')->latest();
 
         if ($request->filled('aksi')) {
             $query->where('aksi', $request->aksi);
+        }
+
+        if ($request->filled('tabel')) {
+            $query->where('nama_tabel', $request->tabel);
         }
 
         if ($request->filled('search')) {
@@ -40,69 +36,65 @@ class AuditRekonsiliasiController extends Controller
             $query->where(function ($q) use ($keyword) {
                 $q->where('alasan', 'like', "%{$keyword}%")
                   ->orWhere('aksi', 'like', "%{$keyword}%")
-                  ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$keyword}%"));
+                  ->orWhere('nama_tabel', 'like', "%{$keyword}%");
             });
         }
 
-        $auditLogs = $query->paginate(15)->withQueryString();
-        $daftarAksi = AuditLog::select('aksi')->distinct()->orderBy('aksi')->pluck('aksi');
+        $logs = $query->paginate(20)->withQueryString();
+
+        $aksiList = AuditLog::select('aksi')->distinct()->orderBy('aksi')->pluck('aksi');
 
         return view('audit.index', compact(
-            'totalKasMasuk',
-            'totalKasKeluar',
+            'totalMasuk',
+            'totalKeluar',
             'saldoSistem',
-            'jumlahTransaksiVoid',
             'riwayatRekonsiliasi',
-            'auditLogs',
-            'daftarAksi'
+            'logs',
+            'aksiList'
         ));
     }
 
-    /**
-     * Simpan Berita Acara Rekonsiliasi Kas Tutup Buku (Khusus Pengasuh / Auditor Internal).
-     */
     public function storeRekonsiliasi(Request $request)
     {
         $data = $request->validate([
-            'periode_label' => ['required', 'string', 'max:50'],
-            'uang_fisik_brankas' => ['required', 'integer', 'min:0'],
-            'saldo_rekening_bank' => ['required', 'integer', 'min:0'],
-            'saldo_settlement_qris' => ['required', 'integer', 'min:0'],
-            'catatan_auditor' => ['nullable', 'string', 'max:500'],
+            'periode' => ['required', 'string', 'max:100'],
+            'uang_fisik' => ['required', 'integer', 'min:0'],
+            'saldo_bank' => ['required', 'integer', 'min:0'],
+            'saldo_qris' => ['required', 'integer', 'min:0'],
+            'catatan' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $totalMasuk = KasOperasional::where('is_void', false)->where('jenis', 'masuk')->sum('nominal');
-        $totalKeluar = KasOperasional::where('is_void', false)->where('jenis', 'keluar')->sum('nominal');
+        $totalMasuk = (int) KasOperasional::where('is_void', false)->where('jenis', 'masuk')->sum('nominal');
+        $totalKeluar = (int) KasOperasional::where('is_void', false)->where('jenis', 'keluar')->sum('nominal');
         $saldoSistem = $totalMasuk - $totalKeluar;
 
-        $totalAktual = $data['uang_fisik_brankas'] + $data['saldo_rekening_bank'] + $data['saldo_settlement_qris'];
-        $selisih = abs($saldoSistem - $totalAktual);
-        $statusHasil = $selisih === 0 ? 'COCOK (AKURAT Rp 0)' : 'TERDAPAT SELISIH';
+        $totalAktual = (int) $data['uang_fisik'] + (int) $data['saldo_bank'] + (int) $data['saldo_qris'];
+        $selisih = $totalAktual - $saldoSistem;
+        $statusLabel = $selisih === 0 ? 'COCOK (AKURAT Rp 0)' : 'TERDAPAT SELISIH (Rp ' . number_format($selisih, 0, ',', '.') . ')';
 
-        AuditLogService::record(
-            'kas_operasional',
-            0,
-            'REKONSILIASI_KAS',
-            ['saldo_sistem' => $saldoSistem],
-            [
-                'periode' => $data['periode_label'],
-                'uang_fisik_brankas' => $data['uang_fisik_brankas'],
-                'saldo_rekening_bank_0111241767' => $data['saldo_rekening_bank'],
-                'saldo_settlement_qris' => $data['saldo_settlement_qris'],
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'nama_tabel' => 'kas_operasional',
+            'record_id' => 0,
+            'aksi' => 'REKONSILIASI_KAS',
+            'nilai_lama' => [
+                'saldo_sistem' => $saldoSistem,
+            ],
+            'nilai_baru' => [
+                'periode' => $data['periode'],
+                'uang_fisik_brankas' => (int) $data['uang_fisik'],
+                'saldo_rekening_bank_0111241767' => (int) $data['saldo_bank'],
+                'saldo_settlement_qris' => (int) $data['saldo_qris'],
                 'total_saldo_aktual' => $totalAktual,
                 'saldo_sistem' => $saldoSistem,
                 'selisih_variance' => $selisih,
-                'status_rekonsiliasi' => $statusHasil,
+                'status_rekonsiliasi' => $statusLabel,
             ],
-            "Rekonsiliasi Tutup Buku ({$data['periode_label']}) — {$statusHasil}. " . ($data['catatan_auditor'] ?: 'Tanpa catatan tambahan.')
-        );
-
-        if ($selisih === 0) {
-            return redirect()->route('audit.index')
-                ->with('success', "Berita Acara Rekonsiliasi ({$data['periode_label']}) tersimpan! Status: COCOK (Selisih Rp 0).");
-        }
+            'alasan' => "Rekonsiliasi Tutup Buku ({$data['periode']}) — {$statusLabel}." . (! empty($data['catatan']) ? ' Catatan: ' . $data['catatan'] : ''),
+            'ip_address' => $request->ip(),
+        ]);
 
         return redirect()->route('audit.index')
-            ->with('error', "Berita Acara Rekonsiliasi ({$data['periode_label']}) tersimpan dengan catatan SELISIH sebesar Rp " . number_format($selisih, 0, ',', '.') . '. Harap periksa jejak audit!');
+            ->with('success', "Berita Acara Rekonsiliasi Tutup Buku ({$data['periode']}) berhasil disahkan & dikunci permanen dengan status: {$statusLabel}.");
     }
 }

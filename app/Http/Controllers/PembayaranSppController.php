@@ -27,14 +27,20 @@ class PembayaranSppController extends Controller
         $bulan = (int) $request->input('bulan', date('n'));
         $tahun = (int) $request->input('tahun', date('Y'));
         $status = $request->input('status');
+        $metode = $request->input('metode');
 
         $query = PembayaranSpp::with(['santri.tahunAjaran', 'verifikator'])
             ->where('bulan', $bulan)
             ->where('tahun', $tahun)
+            ->orderByRaw("CASE WHEN status = 'menunggu_verifikasi' THEN 0 ELSE 1 END")
             ->latest();
 
         if ($status) {
             $query->where('status', $status);
+        }
+
+        if ($metode) {
+            $query->where('metode_bayar', $metode);
         }
 
         if ($request->filled('search')) {
@@ -47,6 +53,18 @@ class PembayaranSppController extends Controller
 
         $tagihan = $query->paginate(15)->withQueryString();
 
+        // Deteksi duplikasi file_hash SHA-256 pada data yang tampil
+        $hashes = $tagihan->getCollection()->pluck('file_hash')->filter()->unique()->values();
+        $duplicateHashes = [];
+        if ($hashes->isNotEmpty()) {
+            $duplicateHashes = PembayaranSpp::select('file_hash')
+                ->whereIn('file_hash', $hashes)
+                ->groupBy('file_hash')
+                ->havingRaw('COUNT(*) > 1')
+                ->pluck('file_hash')
+                ->all();
+        }
+
         $ringkasan = [
             'total_tagihan' => PembayaranSpp::where('bulan', $bulan)->where('tahun', $tahun)->where('is_void', false)->sum('nominal'),
             'total_lunas' => PembayaranSpp::where('bulan', $bulan)->where('tahun', $tahun)->where('status', 'lunas')->where('is_void', false)->sum('nominal'),
@@ -57,7 +75,16 @@ class PembayaranSppController extends Controller
 
         $daftarBulan = self::$daftarBulan;
 
-        return view('spp.index', compact('tagihan', 'bulan', 'tahun', 'status', 'ringkasan', 'daftarBulan'));
+        return view('spp.index', compact(
+            'tagihan',
+            'bulan',
+            'tahun',
+            'status',
+            'metode',
+            'duplicateHashes',
+            'ringkasan',
+            'daftarBulan'
+        ));
     }
 
     public function generate(Request $request)
@@ -116,7 +143,6 @@ class PembayaranSppController extends Controller
             }
         });
 
-        // Jika opsi kirim notifikasi WA dicentang, masukkan ke antrean Queue dengan jeda 5-10 detik
         $infoWa = '';
         if ($request->boolean('kirim_wa') && count($tagihanBaru) > 0) {
             $delay = 0;
@@ -132,7 +158,7 @@ class PembayaranSppController extends Controller
                     $delay += random_int(5, 10);
                 }
             }
-            $infoWa = " Notifikasi tagihan WA dijadwalkan ke antrean Queue.";
+            $infoWa = ' Notifikasi tagihan WA dijadwalkan ke antrean Queue.';
         }
 
         return redirect()->route('spp.index', ['bulan' => $data['bulan'], 'tahun' => $data['tahun']])
