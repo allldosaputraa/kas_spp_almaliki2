@@ -49,10 +49,10 @@
 
         @if(auth()->user()->isBendahara())
             <div class="d-flex gap-2">
-                <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalKasMasuk">
+                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalKasMasuk">
                     <i class="bi bi-plus-circle me-1"></i> Catat Kas Masuk
                 </button>
-                <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalKasKeluar">
+                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalKasKeluar">
                     <i class="bi bi-dash-circle me-1"></i> Catat Kas Keluar
                 </button>
             </div>
@@ -131,48 +131,13 @@
                             @elseif($row->pembayaran_spp_id)
                                 <span class="text-muted small" title="Lakukan Void dari menu Pembayaran SPP">Via SPP</span>
                             @else
-                                <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalVoidKas{{ $row->id }}">
+                                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalVoidKas{{ $row->id }}">
                                     <i class="bi bi-arrow-counterclockwise"></i> Void/Koreksi
                                 </button>
                             @endif
                         </td>
                     @endif
                 </tr>
-
-                {{-- Modal Void / Jurnal Koreksi Kas Manual --}}
-                @if(auth()->user()->isBendahara() && !$row->is_void && !$row->pembayaran_spp_id)
-                <div class="modal fade" id="modalVoidKas{{ $row->id }}" tabindex="-1">
-                    <div class="modal-dialog">
-                        <form action="{{ route('kas.void', $row) }}" method="POST" class="modal-content">
-                            @csrf
-                            <div class="modal-header bg-danger text-white">
-                                <h6 class="modal-title fw-bold"><i class="bi bi-shield-exclamation me-1"></i> Void / Jurnal Koreksi Kas</h6>
-                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                            </div>
-                            <div class="modal-body">
-                                <div class="alert alert-light border small">
-                                    <strong>Kode:</strong> {{ $row->kode_transaksi }}<br>
-                                    <strong>Uraian:</strong> {{ $row->uraian }}<br>
-                                    <strong>Nominal Lama:</strong> Rp {{ number_format($row->nominal, 0, ',', '.') }}
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold">Alasan Void / Koreksi <span class="text-danger">*</span></label>
-                                    <textarea name="void_reason" class="form-control" rows="2" placeholder="Contoh: Salah ketik nominal nota belanja dapur" required></textarea>
-                                </div>
-                                <div class="mb-2">
-                                    <label class="form-label small fw-semibold">Nominal Koreksi Pengganti (Opsional)</label>
-                                    <input type="number" name="nominal_koreksi" class="form-control" min="100" placeholder="Kosongkan jika hanya membatalkan total (Void murni)">
-                                    <small class="text-muted">Jika diisi, sistem otomatis mem-VOID transaksi lama dan membuat jurnal pengganti yang tertaut di riwayat audit.</small>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
-                                <button type="submit" class="btn btn-danger btn-sm">Proses Void / Koreksi</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-                @endif
                 @empty
                 <tr>
                     <td colspan="{{ auth()->user()->isBendahara() ? 7 : 6 }}" class="text-center text-muted py-4">
@@ -190,100 +155,149 @@
     </div>
 </div>
 
+{{-- Seluruh Modal Kas (Diletakkan di LUAR tabel agar 100% valid HTML5) --}}
 @if(auth()->user()->isBendahara())
-{{-- Modal Catat Kas Masuk Manual --}}
-<div class="modal fade" id="modalKasMasuk" tabindex="-1">
-    <div class="modal-dialog">
-        <form action="{{ route('kas.store') }}" method="POST" enctype="multipart/form-data" class="modal-content">
-            @csrf
-            <input type="hidden" name="jenis" value="masuk">
-            <div class="modal-header">
-                <h6 class="modal-title fw-bold text-success">Catat Kas Masuk (Non-SPP)</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Kategori Penerimaan</label>
-                    <select name="kategori_kas_id" class="form-select" required>
-                        @foreach($kategoriMasuk as $kat)
-                            <option value="{{ $kat->id }}">{{ $kat->kode_kategori }} — {{ $kat->nama_kategori }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Tanggal</label>
-                        <input type="date" name="tanggal_transaksi" class="form-control" value="{{ date('Y-m-d') }}" required>
+    @foreach($transaksi as $row)
+        @if(!$row->is_void && !$row->pembayaran_spp_id)
+        <div class="modal fade" id="modalVoidKas{{ $row->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form action="{{ route('kas.void', $row) }}" method="POST" class="modal-content">
+                    @csrf
+                    <div class="modal-header bg-danger text-white">
+                        <h6 class="modal-title fw-bold"><i class="bi bi-shield-exclamation me-1"></i> Void / Jurnal Koreksi Kas</h6>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Nominal (Rp)</label>
-                        <input type="number" name="nominal" class="form-control" min="100" required>
+                    <div class="modal-body">
+                        <div class="alert alert-light border small">
+                            <strong>Kode:</strong> {{ $row->kode_transaksi }}<br>
+                            <strong>Uraian:</strong> {{ $row->uraian }}<br>
+                            <strong>Nominal Lama:</strong> Rp {{ number_format($row->nominal, 0, ',', '.') }}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Alasan Void / Koreksi <span class="text-danger">*</span></label>
+                            <textarea name="void_reason" class="form-control" rows="2" placeholder="Contoh: Salah ketik nominal nota belanja dapur" required></textarea>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Nominal Koreksi Pengganti (Opsional)</label>
+                            <input type="number" name="nominal_koreksi" class="form-control" min="100" placeholder="Kosongkan jika hanya membatalkan total (Void murni)">
+                            <small class="text-muted">Jika diisi, sistem otomatis mem-VOID transaksi lama dan membuat jurnal pengganti yang tertaut di riwayat audit.</small>
+                        </div>
                     </div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Uraian</label>
-                    <textarea name="uraian" class="form-control" rows="2" placeholder="Contoh: Infaq bulanan donatur pondok" required></textarea>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Bukti Terima / Nota (Opsional)</label>
-                    <input type="file" name="bukti_nota" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
-                </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-danger btn-sm">Proses Void / Koreksi</button>
+                    </div>
+                </form>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" class="btn btn-success btn-sm">Simpan Kas Masuk</button>
-            </div>
-        </form>
-    </div>
-</div>
+        </div>
+        @endif
+    @endforeach
 
-{{-- Modal Catat Kas Keluar (WAJIB Nota Fisik) --}}
-<div class="modal fade" id="modalKasKeluar" tabindex="-1">
-    <div class="modal-dialog">
-        <form action="{{ route('kas.store') }}" method="POST" enctype="multipart/form-data" class="modal-content">
-            @csrf
-            <input type="hidden" name="jenis" value="keluar">
-            <div class="modal-header">
-                <h6 class="modal-title fw-bold text-danger">Catat Kas Keluar Operasional</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="alert alert-danger py-2 small">
-                    <i class="bi bi-exclamation-circle"></i> <strong>Wajib Vouching:</strong> Setiap pengeluaran kas wajib melampirkan foto/PDF nota fisik.
+    {{-- Modal Catat Kas Masuk Manual --}}
+    <div class="modal fade" id="modalKasMasuk" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form action="{{ route('kas.store') }}" method="POST" enctype="multipart/form-data" class="modal-content">
+                @csrf
+                <input type="hidden" name="jenis" value="masuk">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold text-success">Catat Kas Masuk (Non-SPP)</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Kategori Pengeluaran</label>
-                    <select name="kategori_kas_id" class="form-select" required>
-                        @foreach($kategoriKeluar as $kat)
-                            <option value="{{ $kat->id }}">{{ $kat->kode_kategori }} — {{ $kat->nama_kategori }}</option>
-                        @endforeach
-                    </select>
+                <div class="modal-body">
+                    @if($kategoriMasuk->isEmpty())
+                        <div class="alert alert-warning small mb-0">
+                            Belum ada kategori Kas Masuk non-SPP. Tambahkan dulu di menu <a href="{{ route('kategori-kas.index') }}" class="fw-bold">Kategori Kas</a>.
+                        </div>
+                    @else
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Kategori Penerimaan</label>
+                            <select name="kategori_kas_id" class="form-select" required>
+                                @foreach($kategoriMasuk as $kat)
+                                    <option value="{{ $kat->id }}">{{ $kat->kode_kategori }} — {{ $kat->nama_kategori }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Tanggal</label>
+                                <input type="date" name="tanggal_transaksi" class="form-control" value="{{ date('Y-m-d') }}" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Nominal (Rp)</label>
+                                <input type="number" name="nominal" class="form-control" min="100" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Uraian</label>
+                            <textarea name="uraian" class="form-control" rows="2" placeholder="Contoh: Infaq bulanan donatur pondok" required></textarea>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Bukti Terima / Nota (Opsional)</label>
+                            <input type="file" name="bukti_nota" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
+                        </div>
+                    @endif
                 </div>
-                <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Tanggal</label>
-                        <input type="date" name="tanggal_transaksi" class="form-control" value="{{ date('Y-m-d') }}" required>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Nominal (Rp)</label>
-                        <input type="number" name="nominal" class="form-control" min="100" required>
-                    </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success btn-sm" {{ $kategoriMasuk->isEmpty() ? 'disabled' : '' }}>Simpan Kas Masuk</button>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Uraian Pengeluaran</label>
-                    <textarea name="uraian" class="form-control" rows="2" placeholder="Contoh: Belanja beras & lauk dapur pondok" required></textarea>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Foto / PDF Nota Fisik <span class="text-danger">*</span></label>
-                    <input type="file" name="bukti_nota" class="form-control" accept=".jpg,.jpeg,.png,.pdf" required>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" class="btn btn-danger btn-sm">Simpan Kas Keluar</button>
-            </div>
-        </form>
+            </form>
+        </div>
     </div>
-</div>
+
+    {{-- Modal Catat Kas Keluar (WAJIB Nota Fisik) --}}
+    <div class="modal fade" id="modalKasKeluar" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form action="{{ route('kas.store') }}" method="POST" enctype="multipart/form-data" class="modal-content">
+                @csrf
+                <input type="hidden" name="jenis" value="keluar">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold text-danger">Catat Kas Keluar Operasional</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    @if($kategoriKeluar->isEmpty())
+                        <div class="alert alert-warning small mb-0">
+                            Belum ada kategori Kas Keluar. Tambahkan dulu di menu <a href="{{ route('kategori-kas.index') }}" class="fw-bold">Kategori Kas</a>.
+                        </div>
+                    @else
+                        <div class="alert alert-danger py-2 small">
+                            <i class="bi bi-exclamation-circle"></i> <strong>Wajib Vouching:</strong> Setiap pengeluaran kas wajib melampirkan foto/PDF nota fisik.
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Kategori Pengeluaran</label>
+                            <select name="kategori_kas_id" class="form-select" required>
+                                @foreach($kategoriKeluar as $kat)
+                                    <option value="{{ $kat->id }}">{{ $kat->kode_kategori }} — {{ $kat->nama_kategori }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Tanggal</label>
+                                <input type="date" name="tanggal_transaksi" class="form-control" value="{{ date('Y-m-d') }}" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Nominal (Rp)</label>
+                                <input type="number" name="nominal" class="form-control" min="100" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Uraian Pengeluaran</label>
+                            <textarea name="uraian" class="form-control" rows="2" placeholder="Contoh: Belanja beras & lauk dapur pondok" required></textarea>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Foto / PDF Nota Fisik <span class="text-danger">*</span></label>
+                            <input type="file" name="bukti_nota" class="form-control" accept=".jpg,.jpeg,.png,.pdf" required>
+                        </div>
+                    @endif
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger btn-sm" {{ $kategoriKeluar->isEmpty() ? 'disabled' : '' }}>Simpan Kas Keluar</button>
+                </div>
+            </form>
+        </div>
+    </div>
 @endif
 @endsection

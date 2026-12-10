@@ -1,0 +1,546 @@
+/* ==========================================================================
+   CLEAN FINTECH MINIMALISM THEME — SIM KAS & SPP PP AL-MALIKI 2
+   ========================================================================== */
+:root {
+    --ft-bg: #f8fafc;
+    --ft-surface: #ffffff;
+    --ft-surface-subtle: #f1f5f9;
+    --ft-border: #e2e8f0;
+    --ft-border-light: #f1f5f9;
+    --ft-text: #0f172a;
+    --ft-text-secondary: #475569;
+    --ft-text-muted: #64748b;
+
+    --ft-primary: #059669;
+    --ft-primary-hover: #047857;
+    --ft-primary-soft: #ecfdf5;
+    --ft-primary-border: #a7f3d0;
+
+    --ft-info: #0284c7;
+    --ft-info-soft: #f0f9ff;
+    --ft-warning: #b45309;
+    --ft-warning-soft: #fffbeb;
+    --ft-danger: #dc2626;
+    --ft-danger-soft: #fef2f2;
+
+    --ft-radius-sm: 8px;
+    --ft-radius: 12px;
+    --ft-radius-lg: 16px;
+    --ft-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --ft-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+    --ft-shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.07), 0 4px 10px -4px rgba(15, 23, 42, 0.03);
+
+    --bs-body-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --bs-body-bg: var(--ft-bg);
+    --bs-body-color: var(--ft-text);
+    --bs-border-color: var(--ft-border);
+    --bs-success: #059669;
+    --bs-success-rgb: 5, 150, 105;
+    --bs-primary: #0f172a;
+    --bs-primary-rgb: 15, 23, 42;
+}
+
+body {
+    background-color: var(--ft-bg);
+    color: var(--ft-text);
+    font-family: var(--bs-body-font-family);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.01em;
+}
+
+/* Angka Rupiah & Kode Monospace sejajar vertikal */
+.num-tabular,
+table td,
+.card h4,
+.card h5 {
+    font-variant-numeric: tabular-nums;
+}
+
+.font-monospace, code {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+    font-size: 0.85em;
+}
+
+code {
+    background-color: var(--ft-surface-subtle);
+    color: #0f172a;
+    padding: 2px 6px;
+    border-radius: 6px;
+}
+
+/* ==========================================================================
+   LIGHT MINIMALIST SIDEBAR & GLASS TOPBAR
+   ========================================================================== */
+.ft-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 264px;
+    background-color: var(--ft-surface);
+    border-right: 1px solid var(--ft-border);
+    display: flex;
+    flex-direction: column;
+    z-index: 1030;
+}
+
+.ft-brand {
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--ft-border-light);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ft-brand-logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background-color: var(--ft-primary-soft);
+    border: 1px solid var(--ft-primary-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    padding: 4px;
+}
+
+.ft-brand-title {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--ft-text);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.ft-brand-sub {
+    font-size: 0.72rem;
+    color: var(--ft-text-muted);
+    font-weight: 500;
+}
+
+.ft-nav-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px 20px;
+}
+
+.ft-nav-scroll::-webkit-scrollbar {
+    width: 5px;
+}
+.ft-nav-scroll::-webkit-scrollbar-thumb {
+    background: #e2e8f0;
+    border-radius: 99px;
+}
+
+.ft-nav-section {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    padding: 14px 12px 6px;
+}
+
+.ft-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--ft-text-secondary);
+    text-decoration: none;
+    transition: all 0.16s ease;
+    margin-bottom: 2px;
+}
+
+.ft-nav-link i {
+    font-size: 1.05rem;
+    color: #94a3b8;
+    transition: color 0.16s ease;
+    width: 20px;
+    text-align: center;
+}
+
+.ft-nav-link:hover {
+    background-color: #f8fafc;
+    color: var(--ft-text);
+}
+
+.ft-nav-link:hover i {
+    color: var(--ft-text-secondary);
+}
+
+.ft-nav-link.active {
+    background-color: var(--ft-primary-soft);
+    color: #047857;
+    font-weight: 600;
+}
+
+.ft-nav-link.active i {
+    color: var(--ft-primary);
+}
+
+.ft-sidebar-footer {
+    padding: 14px 16px;
+    border-top: 1px solid var(--ft-border-light);
+    background-color: #fcfdfe;
+}
+
+.ft-main-wrapper {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+@media (min-width: 992px) {
+    .ft-main-wrapper {
+        margin-left: 264px;
+    }
+}
+
+.ft-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    background-color: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--ft-border);
+    padding: 14px 24px;
+}
+
+/* ==========================================================================
+   CARDS & KPI METRICS (HAIRLINE MINIMALISM)
+   ========================================================================== */
+.card {
+    background-color: var(--ft-surface);
+    border: 1px solid var(--ft-border) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--ft-shadow-xs) !important;
+}
+
+/* Hilangkan garis kiri tebal pada halaman lama agar semua halaman tetap minimalist */
+.card.border-start.border-4 {
+    border-left-width: 1px !important;
+    border-color: var(--ft-border) !important;
+    position: relative;
+}
+
+.ft-kpi-card {
+    background-color: var(--ft-surface);
+    border: 1px solid var(--ft-border);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: var(--ft-shadow-xs);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    height: 100%;
+}
+
+.ft-kpi-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: var(--ft-shadow-sm);
+}
+
+.ft-kpi-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+
+.ft-kpi-icon.emerald { background: #ecfdf5; color: #059669; }
+.ft-kpi-icon.rose    { background: #fef2f2; color: #dc2626; }
+.ft-kpi-icon.sky     { background: #f0f9ff; color: #0284c7; }
+.ft-kpi-icon.amber   { background: #fffbeb; color: #d97706; }
+
+.ft-kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ft-text-muted);
+    letter-spacing: 0.01em;
+}
+
+.ft-kpi-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--ft-text);
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    margin-top: 10px;
+    margin-bottom: 4px;
+}
+
+.ft-kpi-meta {
+    font-size: 0.78rem;
+    color: var(--ft-text-muted);
+}
+
+/* ==========================================================================
+   TABLES (FINTECH LEDGER STYLE)
+   ========================================================================== */
+.table {
+    --bs-table-hover-bg: #f8fafc;
+    --bs-table-border-color: var(--ft-border-light);
+    margin-bottom: 0;
+}
+
+.table thead th {
+    background-color: #f8fafc !important;
+    color: #64748b !important;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 11px 14px;
+    border-top: 1px solid var(--ft-border);
+    border-bottom: 1px solid var(--ft-border);
+    white-space: nowrap;
+}
+
+.table tbody td {
+    padding: 13px 14px;
+    font-size: 0.875rem;
+    color: var(--ft-text);
+    vertical-align: middle;
+}
+
+.table.table-sm tbody td {
+    padding: 10px 12px;
+    font-size: 0.84rem;
+}
+
+/* ==========================================================================
+   SOFT TINTED STATUS BADGES (STRIPE / LINEAR STYLE)
+   ========================================================================== */
+.badge {
+    font-weight: 600;
+    font-size: 0.72rem;
+    padding: 0.36em 0.72em;
+    border-radius: 999px;
+    letter-spacing: 0.01em;
+}
+
+.badge.text-bg-success {
+    background-color: #ecfdf5 !important;
+    color: #047857 !important;
+    border: 1px solid #a7f3d0;
+}
+
+.badge.text-bg-danger {
+    background-color: #fef2f2 !important;
+    color: #b91c1c !important;
+    border: 1px solid #fecaca;
+}
+
+.badge.text-bg-warning {
+    background-color: #fffbeb !important;
+    color: #b45309 !important;
+    border: 1px solid #fde68a;
+}
+
+.badge.text-bg-primary {
+    background-color: #eff6ff !important;
+    color: #1d4ed8 !important;
+    border: 1px solid #bfdbfe;
+}
+
+.badge.text-bg-secondary {
+    background-color: #f1f5f9 !important;
+    color: #475569 !important;
+    border: 1px solid #e2e8f0;
+}
+
+.badge.text-bg-info {
+    background-color: #f0f9ff !important;
+    color: #0369a1 !important;
+    border: 1px solid #bae6fd;
+}
+
+.badge.text-bg-dark {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+}
+
+/* ==========================================================================
+   BUTTONS, FORMS, ALERTS & MODALS
+   ========================================================================== */
+.btn {
+    border-radius: 9px;
+    font-weight: 600;
+    font-size: 0.855rem;
+    padding: 0.48rem 0.95rem;
+    transition: all 0.16s ease;
+    letter-spacing: -0.005em;
+}
+
+.btn-sm {
+    border-radius: 8px;
+    font-size: 0.8rem;
+    padding: 0.36rem 0.75rem;
+}
+
+.btn-success {
+    background-color: var(--ft-primary);
+    border-color: var(--ft-primary);
+    color: #fff;
+}
+
+.btn-success:hover, .btn-success:focus {
+    background-color: var(--ft-primary-hover);
+    border-color: var(--ft-primary-hover);
+}
+
+.btn-outline-success {
+    color: #047857;
+    border-color: #a7f3d0;
+    background-color: #ffffff;
+}
+
+.btn-outline-success:hover {
+    background-color: #ecfdf5;
+    border-color: #059669;
+    color: #065f46;
+}
+
+.btn-primary {
+    background-color: #0f172a;
+    border-color: #0f172a;
+}
+
+.btn-primary:hover {
+    background-color: #1e293b;
+    border-color: #1e293b;
+}
+
+.btn-outline-primary {
+    color: #0f172a;
+    border-color: #cbd5e1;
+    background-color: #ffffff;
+}
+
+.btn-outline-primary:hover {
+    background-color: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.btn-outline-secondary {
+    color: #475569;
+    border-color: #e2e8f0;
+    background-color: #ffffff;
+}
+
+.btn-outline-secondary:hover {
+    background-color: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.btn-outline-danger {
+    color: #dc2626;
+    border-color: #fecaca;
+    background-color: #ffffff;
+}
+
+.btn-outline-danger:hover {
+    background-color: #fef2f2;
+    border-color: #ef4444;
+    color: #b91c1c;
+}
+
+.form-control,
+.form-select {
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    font-size: 0.875rem;
+    padding: 0.5rem 0.8rem;
+    color: var(--ft-text);
+    background-color: #ffffff;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control-sm,
+.form-select-sm {
+    border-radius: 8px;
+    font-size: 0.82rem;
+    padding: 0.38rem 0.7rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--ft-primary);
+    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+}
+
+.alert {
+    border-radius: 12px;
+    font-size: 0.875rem;
+    border-width: 1px;
+}
+
+.alert-success {
+    background-color: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46;
+}
+
+.alert-danger {
+    background-color: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+.alert-warning {
+    background-color: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.modal-content {
+    border: 1px solid var(--ft-border);
+    border-radius: 16px;
+    box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+}
+
+.modal-header {
+    border-bottom: 1px solid var(--ft-border-light);
+    padding: 16px 20px;
+}
+
+.modal-body {
+    padding: 20px;
+}
+
+.modal-footer {
+    border-top: 1px solid var(--ft-border-light);
+    padding: 14px 20px;
+    background-color: #f8fafc;
+}
+
+.pagination {
+    gap: 4px;
+}
+
+.page-link {
+    border-radius: 8px !important;
+    border-color: var(--ft-border);
+    color: var(--ft-text-secondary);
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.page-item.active .page-link {
+    background-color: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}

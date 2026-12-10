@@ -22,9 +22,9 @@
     <div class="box">
         <table class="kop-table">
             <tr>
-                @if(file_exists(public_path('images/logo-pondok.png')))
+                @if($logoPdfBase64)
                     <td style="width:12%; vertical-align:middle;">
-                        <img src="{{ public_path('images/logo-pondok.png') }}" width="56" alt="Logo">
+                        <img src="{{ $logoPdfBase64 }}" width="56" alt="Logo">
                     </td>
                 @endif
                 <td style="width:62%; vertical-align:middle;">

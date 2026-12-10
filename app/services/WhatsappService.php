@@ -30,6 +30,16 @@ class WhatsappService
     }
 
     /**
+     * Bangun URL publik berbasis APP_URL (.env) agar link di WA selalu berupa HTTPS publik (bukan 127.0.0.1).
+     */
+    public static function publicUrl(string $path): string
+    {
+        $baseUrl = rtrim((string) config('app.url', 'http://127.0.0.1:8000'), '/');
+
+        return $baseUrl . '/' . ltrim($path, '/');
+    }
+
+    /**
      * Kirim pesan WhatsApp keluar (Outbound REST API Fonnte atau Mode Simulasi) dan catat ke log_whatsapp.
      */
     public function kirimPesan(
@@ -43,7 +53,6 @@ class WhatsappService
         $token = (string) config('services.fonnte.token', '');
         $apiUrl = (string) config('services.fonnte.api_url', 'https://api.fonnte.com/send');
 
-        // Catat log awal berstatus pending
         $log = LogWhatsapp::create([
             'pembayaran_spp_id' => $pembayaranSppId,
             'arah_pesan' => 'outbound',
@@ -53,7 +62,6 @@ class WhatsappService
             'status_kirim' => 'pending',
         ]);
 
-        // Jika Mode Simulasi aktif atau token belum diisi, simulasikan pengiriman lokal tanpa menembak internet
         if ($isSimulation || empty($token)) {
             $log->update([
                 'status_kirim' => 'terkirim',
@@ -61,7 +69,7 @@ class WhatsappService
                     'status' => true,
                     'mode' => 'SIMULASI_LOKAL',
                     'target' => $target,
-                    'detail' => 'Terkirim dalam mode simulasi (ubah WA_SIMULATION=false & isi FONNTE_TOKEN untuk live).',
+                    'detail' => 'Terkirim dalam mode simulasi.',
                 ], JSON_UNESCAPED_UNICODE),
                 'sent_at' => now(),
             ]);
@@ -69,15 +77,17 @@ class WhatsappService
             return $log;
         }
 
-        // Mode LIVE: Kirim HTTP POST JSON ke REST API Fonnte
         try {
             $response = Http::withHeaders([
                 'Authorization' => $token,
-            ])->timeout(20)->post($apiUrl, [
-                'target' => $target,
-                'message' => $isiPesan,
-                'countryCode' => '62',
-            ]);
+            ])
+                ->when(app()->isLocal(), fn ($http) => $http->withoutVerifying())
+                ->timeout(20)
+                ->post($apiUrl, [
+                    'target' => $target,
+                    'message' => $isiPesan,
+                    'countryCode' => '62',
+                ]);
 
             $body = $response->body();
             $json = $response->json();
@@ -107,7 +117,6 @@ class WhatsappService
         $pesanBersih = trim($pesanRaw);
         $kataKunci = strtoupper($pesanBersih);
 
-        // 1. Rekam pesan masuk (inbound) ke log_whatsapp
         LogWhatsapp::create([
             'arah_pesan' => 'inbound',
             'nomor_wa' => $sender,
@@ -118,7 +127,6 @@ class WhatsappService
             'sent_at' => now(),
         ]);
 
-        // 2. Deteksi kata kunci perintah interaktif
         $perintahValid = str_contains($kataKunci, 'CEK SPP')
             || str_contains($kataKunci, 'RIWAYAT')
             || str_contains($kataKunci, 'TAGIHAN')
@@ -132,7 +140,6 @@ class WhatsappService
             ];
         }
 
-        // 3. Cocokkan nomor pengirim dengan no_wa_wali di tabel santri
         $daftarSantri = Santri::with(['tahunAjaran', 'pembayaranSpp' => function ($q) {
             $q->where('is_void', false)->orderByDesc('tahun')->orderByDesc('bulan');
         }])->where('no_wa_wali', $sender)->get();
@@ -151,7 +158,6 @@ class WhatsappService
             ];
         }
 
-        // 4. Susun laporan rekap riwayat SPP bulan-bulan sebelumnya + Magic Link
         $daftarBulan = PembayaranSppController::$daftarBulan;
         $baris = [
             "Assalamu'alaikum Wr. Wb.",
@@ -193,7 +199,7 @@ class WhatsappService
 
                 $baris[] = "Total Tunggakan : *Rp " . number_format($totalTunggakan, 0, ',', '.') . "*";
                 $baris[] = "Arsip Lengkap & Unduh Rekap PDF (Tanpa Login):";
-                $baris[] = route('wali.tagihan', $sppTerbaru->magic_token);
+                $baris[] = self::publicUrl('/wali/tagihan/' . $sppTerbaru->magic_token);
             }
             $baris[] = "--------------------------------";
         }
@@ -220,7 +226,7 @@ class WhatsappService
         $spp->loadMissing('santri');
         $bulan = PembayaranSppController::$daftarBulan[$spp->bulan] ?? $spp->bulan;
         $nominal = number_format($spp->nominal, 0, ',', '.');
-        $magicUrl = route('wali.tagihan', $spp->magic_token);
+        $magicUrl = self::publicUrl('/wali/tagihan/' . $spp->magic_token);
 
         return "Assalamu'alaikum Wr. Wb.\n"
             . "Yth. Bapak/Ibu *{$spp->santri->nama_wali}*,\n\n"
@@ -233,7 +239,7 @@ class WhatsappService
             . "1. Transfer Rekening Resmi Pondok: *0111241767*\n"
             . "2. QRIS Statis Yayasan PP Al-Maliki 2\n"
             . "3. Tunai di Kantor Bendahara\n\n"
-            . "Klik tautan berikut (tanpa login) untuk unggah bukti bayar & melihat riwayat SPP:\n"
+            . "Klik tautan resmi berikut (tanpa login) untuk melihat QRIS, unggah bukti bayar, & riwayat SPP:\n"
             . "{$magicUrl}\n\n"
             . "Atau balas *CEK SPP* untuk melihat rekap bulan sebelumnya.\n"
             . "Wassalamu'alaikum Wr. Wb.";
@@ -244,7 +250,7 @@ class WhatsappService
         $spp->loadMissing('santri');
         $bulan = PembayaranSppController::$daftarBulan[$spp->bulan] ?? $spp->bulan;
         $nominal = number_format($spp->nominal, 0, ',', '.');
-        $magicUrl = route('wali.tagihan', $spp->magic_token);
+        $magicUrl = self::publicUrl('/wali/tagihan/' . $spp->magic_token);
 
         return "Assalamu'alaikum Wr. Wb.\n"
             . "Yth. Bapak/Ibu *{$spp->santri->nama_wali}*,\n\n"
@@ -261,8 +267,8 @@ class WhatsappService
         $spp->loadMissing('santri');
         $bulan = PembayaranSppController::$daftarBulan[$spp->bulan] ?? $spp->bulan;
         $nominal = number_format($spp->nominal, 0, ',', '.');
-        $pdfUrl = route('wali.kuitansi.pdf', $spp->magic_token);
-        $portalUrl = route('wali.tagihan', $spp->magic_token);
+        $pdfUrl = self::publicUrl('/wali/kuitansi/' . $spp->magic_token . '/pdf');
+        $portalUrl = self::publicUrl('/wali/tagihan/' . $spp->magic_token);
 
         return "Assalamu'alaikum Wr. Wb.\n"
             . "Alhamdulillah, pembayaran SPP telah kami terima dan berstatus *SAH / LUNAS*:\n\n"
@@ -282,7 +288,7 @@ class WhatsappService
     {
         $spp->loadMissing('santri');
         $bulan = PembayaranSppController::$daftarBulan[$spp->bulan] ?? $spp->bulan;
-        $magicUrl = route('wali.tagihan', $spp->magic_token);
+        $magicUrl = self::publicUrl('/wali/tagihan/' . $spp->magic_token);
 
         return "Assalamu'alaikum Wr. Wb.\n"
             . "Yth. Bapak/Ibu *{$spp->santri->nama_wali}*,\n\n"
@@ -302,6 +308,8 @@ class WhatsappService
         int $nominalTunggakan,
         int $menungguVerifikasi
     ): string {
+        $dashboardUrl = self::publicUrl('/dashboard');
+
         return "Assalamu'alaikum Wr. Wb.\n"
             . "Yth. *Pengasuh PP Al-Maliki 2 Bahrul Ulum*,\n\n"
             . "Berikut *Laporan Ringkas Posisi Kas & SPP* per *" . now()->format('d/m/Y H:i') . " WIB*:\n"
@@ -313,7 +321,7 @@ class WhatsappService
             . "• Tunggakan SPP Aktif : {$jumlahTunggakan} tagihan (Rp " . number_format($nominalTunggakan, 0, ',', '.') . ")\n"
             . "• Antrean Verifikasi : {$menungguVerifikasi} tagihan\n\n"
             . "Rincian Buku Kas, Bukti Nota, dan Jejak Audit lengkap dapat dipantau pada Dasbor Eksekutif Pengasuh:\n"
-            . route('dashboard') . "\n\n"
+            . "{$dashboardUrl}\n\n"
             . "Wassalamu'alaikum Wr. Wb.";
     }
 }
