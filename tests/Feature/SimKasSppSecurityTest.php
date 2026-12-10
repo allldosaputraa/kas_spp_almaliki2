@@ -2,15 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendWhatsappJob;
 use App\Models\AuditLog;
 use App\Models\KasOperasional;
 use App\Models\KategoriKas;
+use App\Models\LogWhatsapp;
 use App\Models\PembayaranSpp;
 use App\Models\Santri;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use App\Services\WhatsappService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -35,7 +39,8 @@ class SimKasSppSecurityTest extends TestCase
     {
         parent::setUp();
 
-        // Matikan antrean WA sungguhan agar tes tidak mengirim pesan ke Fonnte
+        // Paksa mode simulasi WA & antrean palsu agar tes 100% terisolasi dari Fonnte API
+        config(['services.fonnte.simulation' => true]);
         Queue::fake();
 
         $this->bendahara = User::create([
@@ -76,15 +81,19 @@ class SimKasSppSecurityTest extends TestCase
         ]);
     }
 
-    private function buatSantriDanTagihan(string $nis, string $nama): array
-    {
+    private function buatSantriDanTagihan(
+        string $nis,
+        string $nama,
+        string $status = 'belum_lunas',
+        string $noWa = '6281234567890'
+    ): array {
         $santri = Santri::create([
             'tahun_ajaran_id' => $this->tahunAjaran->id,
             'nis' => $nis,
             'nama_santri' => $nama,
             'kamar_asrama' => 'Al-Maliki A1',
             'nama_wali' => 'Wali ' . $nama,
-            'no_wa_wali' => '6281234567890',
+            'no_wa_wali' => $noWa,
             'status_santri' => 'aktif',
         ]);
 
@@ -94,7 +103,7 @@ class SimKasSppSecurityTest extends TestCase
             'bulan' => 12,
             'tahun' => 2026,
             'nominal' => 450000,
-            'status' => 'belum_lunas',
+            'status' => $status,
             'magic_token' => Str::random(64),
         ]);
 
@@ -102,9 +111,9 @@ class SimKasSppSecurityTest extends TestCase
     }
 
     /**
-     * Skenario 1: Pemisahan Hak Akses (RBAC 403 Forbidden)
+     * Skenario 1: Pemisahan Hak Akses (RBAC 403 Forbidden) & Kunci Backend KM-01
      */
-    public function test_pemisahan_hak_akses_bendahara_dan_pengasuh(): void
+    public function test_pemisahan_hak_akses_bendahara_pengasuh_dan_kunci_km01(): void
     {
         // Pengasuh tidak boleh mengakses menu Data Master milik Bendahara
         $this->actingAs($this->pengasuh)
@@ -129,7 +138,20 @@ class SimKasSppSecurityTest extends TestCase
             ])
             ->assertForbidden();
 
-        // Pengasuh berhak mengakses Dashboard, Audit, dan Laporan
+        // Kategori wajib KM-01 tidak bisa diubah kode maupun jenisnya menjadi keluar di backend
+        $this->actingAs($this->bendahara)
+            ->put(route('kategori-kas.update', $this->kategoriSpp), [
+                'kode_kategori' => 'KK-PALSU',
+                'nama_kategori' => 'Pembayaran SPP Santri',
+                'jenis' => 'keluar',
+            ])
+            ->assertRedirect(route('kategori-kas.index'));
+
+        $this->kategoriSpp->refresh();
+        $this->assertSame('KM-01', $this->kategoriSpp->kode_kategori);
+        $this->assertSame('masuk', $this->kategoriSpp->jenis);
+
+        // Pengasuh berhak mengakses Audit & Laporan
         $this->actingAs($this->pengasuh)
             ->get(route('audit.index'))
             ->assertOk();
@@ -152,7 +174,6 @@ class SimKasSppSecurityTest extends TestCase
             'uraian' => 'Belanja uji proteksi hard delete',
         ]);
 
-        // Percobaan hapus permanen PembayaranSpp wajib melempar LogicException
         $sppDitolak = false;
         try {
             $spp->delete();
@@ -162,7 +183,6 @@ class SimKasSppSecurityTest extends TestCase
         $this->assertTrue($sppDitolak, 'PembayaranSpp tidak boleh bisa dihapus permanen.');
         $this->assertDatabaseHas('pembayaran_spp', ['id' => $spp->id]);
 
-        // Percobaan hapus permanen KasOperasional wajib melempar LogicException
         $kasDitolak = false;
         try {
             $kas->delete();
@@ -188,7 +208,6 @@ class SimKasSppSecurityTest extends TestCase
             'ip_address' => '127.0.0.1',
         ]);
 
-        // Update harus ditolak
         $updateDitolak = false;
         try {
             $log->update(['alasan' => 'Mencoba memalsukan log']);
@@ -197,7 +216,6 @@ class SimKasSppSecurityTest extends TestCase
         }
         $this->assertTrue($updateDitolak, 'AuditLog tidak boleh bisa diubah (update).');
 
-        // Delete harus ditolak
         $deleteDitolak = false;
         try {
             $log->delete();
@@ -218,7 +236,6 @@ class SimKasSppSecurityTest extends TestCase
         [, $spp1] = $this->buatSantriDanTagihan('2026902', 'Santri Pertama');
         [, $spp2] = $this->buatSantriDanTagihan('2026903', 'Santri Kedua');
 
-        // Berkas PNG 1x1 asli agar valid MIME image/png dan memiliki hash SHA-256 identik
         $pngBinary = base64_decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         );
@@ -226,7 +243,6 @@ class SimKasSppSecurityTest extends TestCase
         $filePertama = UploadedFile::fake()->createWithContent('struk-transfer-1.png', $pngBinary);
         $fileDuplikat = UploadedFile::fake()->createWithContent('struk-transfer-copy.png', $pngBinary);
 
-        // Unggahan pertama untuk Santri 1 harus diterima
         $this->actingAs($this->bendahara)
             ->post(route('spp.unggah-bukti', $spp1), [
                 'metode_bayar' => 'transfer',
@@ -238,7 +254,6 @@ class SimKasSppSecurityTest extends TestCase
         $this->assertSame('menunggu_verifikasi', $spp1->status);
         $this->assertNotNull($spp1->file_hash);
 
-        // Unggahan berkas identik untuk Santri 2 wajib DITOLAK
         $this->actingAs($this->bendahara)
             ->post(route('spp.unggah-bukti', $spp2), [
                 'metode_bayar' => 'transfer',
@@ -257,7 +272,6 @@ class SimKasSppSecurityTest extends TestCase
     {
         [, $spp] = $this->buatSantriDanTagihan('2026904', 'Santri Tunai');
 
-        // 1. Pelunasan Tunai oleh Bendahara
         $this->actingAs($this->bendahara)
             ->post(route('spp.bayar-tunai', $spp), [
                 'catatan_verifikasi' => 'Bayar lunas tunai di loket',
@@ -268,7 +282,6 @@ class SimKasSppSecurityTest extends TestCase
         $this->assertSame('lunas', $spp->status);
         $this->assertNotNull($spp->qr_hash);
 
-        // Pastikan otomatis masuk Buku Kas Umum (KM-01)
         $this->assertDatabaseHas('kas_operasional', [
             'pembayaran_spp_id' => $spp->id,
             'kategori_kas_id' => $this->kategoriSpp->id,
@@ -277,7 +290,6 @@ class SimKasSppSecurityTest extends TestCase
             'is_void' => false,
         ]);
 
-        // 2. Verifikasi QR Hash Asli vs Palsu (Anti-Manipulasi Kuitansi)
         $qrAsli = $spp->qr_hash;
         $this->get(route('verifikasi.kuitansi', $qrAsli))
             ->assertOk()
@@ -287,7 +299,6 @@ class SimKasSppSecurityTest extends TestCase
             ->assertOk()
             ->assertSee('E-KUITANSI TIDAK VALID');
 
-        // 3. Void Pelunasan -> Kas menjadi VOID & QR Hash lama otomatis tidak valid
         $this->actingAs($this->bendahara)
             ->post(route('spp.void', $spp), [
                 'void_reason' => 'Salah pilih nama santri saat input tunai',
@@ -303,7 +314,6 @@ class SimKasSppSecurityTest extends TestCase
             'is_void' => true,
         ]);
 
-        // QR lama yang sudah dicetak kini wajib terdeteksi TIDAK VALID
         $this->get(route('verifikasi.kuitansi', $qrAsli))
             ->assertOk()
             ->assertSee('E-KUITANSI TIDAK VALID');
@@ -320,5 +330,90 @@ class SimKasSppSecurityTest extends TestCase
             ->assertOk()
             ->assertSee($santri->nama_santri)
             ->assertSee($spp->kode_kuitansi);
+    }
+
+    /**
+     * Skenario 7: Anti-Pengingat Ganda (Filter Status Cron + Double-Check Idempotency Job)
+     */
+    public function test_anti_pengingat_ganda_filter_status_dan_idempotency_harian(): void
+    {
+        [, $sppBelum] = $this->buatSantriDanTagihan('2026906', 'Santri Belum Bayar', 'belum_lunas', '6281100000001');
+        [, $sppPending] = $this->buatSantriDanTagihan('2026907', 'Santri Menunggu Verif', 'menunggu_verifikasi', '6281100000002');
+        [, $sppLunas] = $this->buatSantriDanTagihan('2026908', 'Santri Sudah Lunas', 'lunas', '6281100000003');
+
+        // 1. Jalankan command penjadwalan pengingat -> hanya 1 job (belum_lunas) yang masuk antrean
+        Artisan::call('spp:kirim-pengingat', ['--bulan' => 12, '--tahun' => 2026]);
+
+        Queue::assertPushed(SendWhatsappJob::class, 1);
+        Queue::assertPushed(SendWhatsappJob::class, function (SendWhatsappJob $job) use ($sppBelum) {
+            return $job->pembayaranSppId === $sppBelum->id && $job->requireBelumLunas === true;
+        });
+
+        // 2. Uji Double-Check Idempotency di dalam SendWhatsappJob::handle()
+        $waService = app(WhatsappService::class);
+
+        // Kiriman pertama untuk santri belum_lunas -> sukses & mengisi last_reminder_at
+        $jobBelum = new SendWhatsappJob('6281100000001', 'Pengingat SPP Uji', 'pengingat', $sppBelum->id, true);
+        $jobBelum->handle($waService);
+
+        $sppBelum->refresh();
+        $this->assertNotNull($sppBelum->last_reminder_at);
+        $this->assertSame(1, LogWhatsapp::where('pembayaran_spp_id', $sppBelum->id)->count());
+
+        // Kiriman kedua di hari yang sama -> otomatis dibatalkan (tidak ada log ganda)
+        $jobBelum->handle($waService);
+        $this->assertSame(1, LogWhatsapp::where('pembayaran_spp_id', $sppBelum->id)->count());
+
+        // Jika status santri sudah menunggu_verifikasi atau lunas -> otomatis dibatalkan (0 log)
+        (new SendWhatsappJob('6281100000002', 'Tes Race Condition', 'pengingat', $sppPending->id, true))->handle($waService);
+        (new SendWhatsappJob('6281100000003', 'Tes Race Condition', 'pengingat', $sppLunas->id, true))->handle($waService);
+
+        $this->assertSame(0, LogWhatsapp::where('pembayaran_spp_id', $sppPending->id)->count());
+        $this->assertSame(0, LogWhatsapp::where('pembayaran_spp_id', $sppLunas->id)->count());
+    }
+
+    /**
+     * Skenario 8: Inbound Webhook CEK SPP Membalas Riwayat Otomatis + Magic Link
+     */
+    public function test_inbound_webhook_cek_spp_membalas_riwayat_otomatis(): void
+    {
+        [$santri, $spp] = $this->buatSantriDanTagihan('2026909', 'Santri Webhook', 'belum_lunas', '6285712345678');
+
+        // 1. Wali terdaftar mengirim CEK SPP ke endpoint Webhook
+        $response = $this->postJson('/api/webhook/whatsapp', [
+            'sender' => '085712345678',
+            'message' => 'CEK SPP',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('data.matched', true)
+            ->assertJsonPath('data.found', true);
+
+        $balasan = (string) $response->json('data.reply');
+        $this->assertStringContainsString($santri->nama_santri, $balasan);
+        $this->assertStringContainsString($spp->magic_token, $balasan);
+
+        $this->assertDatabaseHas('log_whatsapp', [
+            'arah_pesan' => 'inbound',
+            'nomor_wa' => '6285712345678',
+            'status_kirim' => 'diterima',
+        ]);
+
+        $this->assertDatabaseHas('log_whatsapp', [
+            'arah_pesan' => 'outbound',
+            'nomor_wa' => '6285712345678',
+            'tipe_pesan' => 'cek_spp',
+            'status_kirim' => 'terkirim',
+        ]);
+
+        // 2. Nomor tidak terdaftar tetap mendapat respons sopan (found = false)
+        $this->postJson('/api/webhook/whatsapp', [
+            'sender' => '089999999999',
+            'message' => 'RIWAYAT',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.matched', true)
+            ->assertJsonPath('data.found', false);
     }
 }

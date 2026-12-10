@@ -102,10 +102,18 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Jenis Kas</label>
-                    <select name="jenis" class="form-select" required>
-                        <option value="masuk" {{ $kat->jenis === 'masuk' ? 'selected' : '' }}>Kas Masuk (Debit)</option>
-                        <option value="keluar" {{ $kat->jenis === 'keluar' ? 'selected' : '' }}>Kas Keluar (Kredit)</option>
-                    </select>
+                    @if($kat->kode_kategori === 'KM-01')
+                        <input type="hidden" name="jenis" value="masuk">
+                        <select class="form-select" disabled>
+                            <option selected>Kas Masuk</option>
+                        </select>
+                        <div class="text-ft-muted mt-1" style="font-size:0.74rem;">Dikunci sebagai Kas Masuk karena terhubung otomatis dengan pelunasan SPP.</div>
+                    @else
+                        <select name="jenis" class="form-select" required>
+                            <option value="masuk" {{ $kat->jenis === 'masuk' ? 'selected' : '' }}>Kas Masuk</option>
+                            <option value="keluar" {{ $kat->jenis === 'keluar' ? 'selected' : '' }}>Kas Keluar</option>
+                        </select>
+                    @endif
                 </div>
                 <div class="mb-1">
                     <label class="form-label">Keterangan</label>
@@ -142,8 +150,8 @@
                 <div class="mb-3">
                     <label class="form-label">Jenis Kas</label>
                     <select name="jenis" class="form-select" required>
-                        <option value="masuk">Kas Masuk (Debit)</option>
-                        <option value="keluar">Kas Keluar (Kredit)</option>
+                        <option value="masuk">Kas Masuk</option>
+                        <option value="keluar">Kas Keluar</option>
                     </select>
                 </div>
                 <div class="mb-1">

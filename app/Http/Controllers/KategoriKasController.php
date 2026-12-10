@@ -41,6 +41,12 @@ class KategoriKasController extends Controller
             'keterangan' => ['nullable', 'string'],
         ]);
 
+        // Kunci permanen kode dan jenis pada kategori sistem KM-01 agar sinkronisasi otomatis SPP tidak rusak
+        if ($kategoriKa->kode_kategori === 'KM-01') {
+            $data['kode_kategori'] = 'KM-01';
+            $data['jenis'] = 'masuk';
+        }
+
         $kategoriKa->update($data);
 
         return redirect()->route('kategori-kas.index')
